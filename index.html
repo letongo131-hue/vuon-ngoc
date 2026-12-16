@@ -167,13 +167,12 @@ window.GARDEN = {
   /* Your own character, whom she meets at the end. 'kid' is the white cat with blue eyes. */
   partner: 'kid',
 
-  /* The welcome letter. Each line is one paragraph. Keep private things out of it on GitHub. */
+  /* The welcome letter. It starts with "Chào" and her name from the link. Each line is one paragraph. Keep private things out of it on GitHub. */
   letter: [
-    'Mình vừa trồng sẵn một khu vườn. Đất đã xới, hạt đã gieo, chỉ còn thiếu một người chăm cùng.',
-    'Mỗi ngày bạn học một chút, mình cũng học một chút, rồi hai đứa cùng tưới cây. Ngày nào mệt thì mình nghỉ, vườn vẫn đợi.',
-    'Giờ bạn mở cổng, rồi chọn một người bạn nhỏ dẫn đường nhé.',
+    'Đây là mảnh vườn nhỏ dành cho bạn, mỗi ngày bạn hãy học một chút, tưới cây, chăm sóc khu vườn bạn nhé.',
+    'Giờ bạn mở cổng, rồi chọn một người bạn nhỏ dẫn đường, cùng đi thôiii !!!',
   ],
-  sign: 'Người trồng vườn cùng bạn',
+  sign: 'Người chăm vườn cùng bạn',
 };
 </script>
 <script>
@@ -512,7 +511,7 @@ const PROF = [
   { k: 'min', q: 'Mỗi ngày bạn học được bao lâu?', n: 'Chọn mức dễ giữ nhất, kể cả ngày bận.', o: ['5 phút', '10 phút', '15 phút', '20 phút trở lên'] },
   { k: 'region', q: 'Giọng của bạn gần với miền nào?', n: 'Để mình chọn đúng âm bạn cần luyện.', o: ['Miền Bắc', 'Miền Trung', 'Miền Nam'] },
   { k: 'speak', q: 'Khi phải nói tiếng Anh, bạn thấy sao?', n: 'Cứ chọn thật lòng nhé.', o: ['Mình gần như chưa nói được', 'Mình nói được vài câu có sẵn', 'Mình nói chuyện đơn giản được, hay ngập ngừng', 'Mình khá thoải mái với chuyện quen thuộc'] },
-  { k: 'gift', q: 'Nếu học chăm, bạn thích được thưởng gì?', n: 'Chọn bao nhiêu cũng được. Người trồng vườn cùng bạn sẽ ra giá.', m: 1, free: 'Ý tưởng khác của bạn', o: ['Trà sữa', 'Đồ ăn vặt', 'Đi ăn tối', 'Xem phim', 'Hoa tươi', 'Một cuốn sách', 'Đi chơi một ngày'] }];
+  { k: 'gift', q: 'Nếu học chăm, bạn thích được thưởng gì?', n: 'Chọn bao nhiêu cũng được. Người chăm vườn cùng bạn sẽ ra giá.', m: 1, free: 'Ý tưởng khác của bạn', o: ['Trà sữa thật nhiều trân châu', 'Túi ăn vặt bí mật', 'Một bữa no căng bụng', 'Phim hay kèm bắp rang bơ', 'Bó hoa xinh xinh', 'Sách mới thơm mùi giấy', 'Chuyến phiêu lưu nho nhỏ'] }];
 const PARTS = ['vocab', 'grammar', 'listen', 'sound', 'read', 'write'];
 const INTRO = {
   vocab: ['Từ vựng', 'Chọn nghĩa hoặc từ đúng. Từ nào chưa biết thì bấm “Mình chưa biết” nhé.'],
@@ -531,6 +530,8 @@ const fresh = () => ({ id: uid(), scr: 'letter', tut: 0, pi: 0, name: '', pal: '
 let S = fresh();
 try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && o.a && o.snd && o.id) S = Object.assign(fresh(), o); } catch (e) {}
 S.name = askedName || S.name || CFG.name || '';
+/* the name to call her by: the last word of the name in the link */
+const called = () => S.name.trim().split(/\s+/).pop();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const theme = () => { S.t ? document.documentElement.dataset.t = S.t : delete document.documentElement.dataset.t; };
 theme();
@@ -570,7 +571,7 @@ const press = (box, b) => { for (const c of box.querySelectorAll('button')) c.se
 
 /* ---------- 1. the surprise letter ---------- */
 const letter = () => {
-  set(`<div class="full big mail">${hills('land')}<div class="head"><h1>${S.name ? esc(S.name) + ' ơi, có' : 'Có'} thư cho bạn nè!</h1><p class="lead">Ai đó vừa để lại ở cổng vườn.</p></div>
+  set(`<div class="full big mail">${hills('land')}<div class="head"><h1>${S.name ? esc(called()) + ' ơi, có' : 'Có'} thư cho bạn nè!</h1><p class="lead">Ai đó vừa để lại ở cổng vườn.</p></div>
   <button class="env" id="env" aria-label="Mở thư">${envelope}</button><div class="foot"><button class="go" id="go">Mở thư</button></div></div>`);
   const openIt = () => { const e = $('#env'); if (e.classList.contains('on')) return; e.classList.add('on'); $('#go').disabled = true;
     const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -578,7 +579,7 @@ const letter = () => {
     setTimeout(() => { S.scr = 'read'; go(); }, still ? 50 : 1250); };
   $('#env').onclick = openIt; $('#go').onclick = openIt; };
 const readIt = () => {
-  set(`<div class="full" style="position:relative">${petals()}<div class="note-paper"><h1>${S.name ? esc(S.name) + ' ơi,' : 'Bạn ơi,'}</h1>${(CFG.letter || []).map(l => `<p>${esc(l)}</p>`).join('')}<p class="sign">${esc(CFG.sign || '')}</p></div>
+  set(`<div class="full" style="position:relative">${petals()}<div class="note-paper"><h1>Chào ${S.name ? esc(called()) : 'bạn'},</h1>${(CFG.letter || []).map(l => `<p>${esc(l)}</p>`).join('')}<p class="sign">${esc(CFG.sign || '')}</p></div>
   <div class="peekers" aria-hidden="true">${['ngoc', 'dau', 'sim', 'com'].map(k => friend(k, 'cheer')).join('')}</div><div class="foot"><button class="go" id="go">Mở cổng vườn</button></div></div>`);
   $('#go').onclick = () => { S.scr = 'choose'; go(); }; };
 
