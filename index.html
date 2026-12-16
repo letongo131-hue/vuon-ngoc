@@ -161,13 +161,16 @@ window.GARDEN = {
   supabaseUrl: 'https://wrybkysvtpvvykgijdzw.supabase.co',
   supabaseKey: 'sb_publishable_773ainc_Sb98g97zHCS-Hg_3vxMvAkm',
 
-  /* Leave empty on GitHub, where anyone can read this file. Put her name in the link instead: ?ten=... */
+  /* She types what she wants to be called on the first screen. A link ending in ?ten=... fills it in for her, and she can still change it. */
   name: '',
 
   /* Your own character, whom she meets at the end. 'kid' is the white cat with blue eyes. */
   partner: 'kid',
 
-  /* The welcome letter. It starts with "Chào" and her name from the link. Each line is one paragraph. Keep private things out of it on GitHub. */
+  /* Your name, shown when she meets your character. */
+  partnerName: 'Thông',
+
+  /* The welcome letter. It starts with "Chào" and the name she typed. Each line is one paragraph. Keep private things out of it on GitHub. */
   letter: [
     'Đây là mảnh vườn nhỏ dành cho bạn, mỗi ngày bạn hãy học một chút, tưới cây, chăm sóc khu vườn bạn nhé.',
     'Giờ bạn mở cổng, rồi chọn một người bạn nhỏ dẫn đường, cùng đi thôiii !!!',
@@ -493,9 +496,11 @@ const pair = (k, fav, other) => `<svg class="both" viewBox="0 0 400 300" role="i
  ${bloom('camtu', 26, 190, 44, .9)}${bloom('tulip', 372, 186, 46, .9)}${bloom(fav, 200, 178, 92, 1.5)}${bloom('cucmi', 168, 196, 34, .75)}${bloom('hong', 233, 198, 38, .8)}
  <svg x="22" y="96" width="172" height="172" viewBox="0 0 320 320">${C[k]({ mood: 'cheer' }).replace(' id="b"', '')}</svg><svg x="208" y="96" width="172" height="172" viewBox="0 0 320 320">${C[other || k](other ? {} : { v: 1 }).replace(' id="b"', '')}</svg>
  ${bloom('huongduong', 18, 296, 40, .95)}${bloom('sen', 384, 294, 26, .8)}${bloom('cucmi', 200, 296, 24, .8)}</svg>`;
-const envelope = `<svg viewBox="0 0 320 214" aria-hidden="true"><rect x="4" y="12" width="312" height="196" rx="16" fill="#F4C9D6"/><g class="paper"><rect x="28" y="26" width="264" height="160" rx="8" fill="#FFFDF6"/><path d="M50 56H210M50 80H268M50 104H268M50 128H180" stroke="#E5D8BD" stroke-width="5" stroke-linecap="round"/></g>
+/* to = the name she typed, already made safe for HTML */
+const envelope = (to = '') => `<svg viewBox="0 0 320 214" aria-hidden="true"><rect x="4" y="12" width="312" height="196" rx="16" fill="#F4C9D6"/><g class="paper"><rect x="28" y="26" width="264" height="160" rx="8" fill="#FFFDF6"/><path d="M50 56H210M50 80H268M50 104H268M50 128H180" stroke="#E5D8BD" stroke-width="5" stroke-linecap="round"/></g>
  <path d="M4 18L160 118L316 18V192Q316 208 300 208H20Q4 208 4 192Z" fill="#FFE1EB"/><path d="M8 202L134 102M312 202L186 102" stroke="#F0B6C9" stroke-width="4" stroke-linecap="round"/>
  <g class="flap"><path d="M6 22Q8 12 20 12H300Q312 12 314 22L172 122Q160 130 148 122Z" fill="#FFD0DF" stroke="#F0B6C9" stroke-width="4" stroke-linejoin="round"/></g>
+ ${to ? `<text x="160" y="187" text-anchor="middle" font-family="Mali,Nunito,sans-serif" font-size="${Math.min(25, 430 / (to.length + 4)).toFixed(1)}" fill="#B8195A">Gửi ${to}</text>` : ''}
  <g class="seal"><circle cx="160" cy="118" r="31" fill="#4FAE78" stroke="#2C7A4D" stroke-width="5"/><circle cx="160" cy="118" r="21" fill="none" stroke="#A6E0BD" stroke-width="3"/><path d="M160 131C144 119 148 106 160 113C172 106 176 119 160 131Z" fill="#E9FBEF"/></g></svg>`;
 </script>
 <script>
@@ -526,12 +531,11 @@ const CHEER = ['Từ từ thôi, không vội nhé.', 'Cứ chọn theo cảm nh
 /* ---------- saved progress ---------- */
 const KEY = 'vuon-test-1';
 const uid = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => (Math.random() * 16 | 0).toString(16));
-const fresh = () => ({ id: uid(), scr: 'letter', tut: 0, pi: 0, name: '', pal: '', like: '', prof: {}, a: {}, ord: {}, seen: {}, snd: SND.map(() => Math.random() < .5 ? 0 : 1), skip: false, write: '', t: '', sent: false });
+const fresh = () => ({ id: uid(), scr: 'name', tut: 0, pi: 0, name: '', pal: '', like: '', prof: {}, a: {}, ord: {}, seen: {}, snd: SND.map(() => Math.random() < .5 ? 0 : 1), skip: false, write: '', t: '', sent: false });
 let S = fresh();
 try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && o.a && o.snd && o.id) S = Object.assign(fresh(), o); } catch (e) {}
-S.name = askedName || S.name || CFG.name || '';
-/* the name to call her by: the last word of the name in the link */
-const called = () => S.name.trim().split(/\s+/).pop();
+S.name = S.name || askedName || CFG.name || ''; // only a suggestion: she types or changes it on the first screen
+const called = () => S.name || 'bạn';
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const theme = () => { S.t ? document.documentElement.dataset.t = S.t : delete document.documentElement.dataset.t; };
 theme();
@@ -569,17 +573,24 @@ const peek = (text, mood) => `<div class="peek">${friend(S.pal || 'dau', mood)}<
 const palName = () => FRIENDS[S.pal || 'dau'][0];
 const press = (box, b) => { for (const c of box.querySelectorAll('button')) c.setAttribute('aria-pressed', c === b); };
 
-/* ---------- 1. the surprise letter ---------- */
+/* ---------- 1. what should we call her? then the surprise letter ---------- */
+const askName = () => {
+  set(`<div class="full big mail">${hills('land')}<div class="head"><h1>Ai ghé vườn đó?</h1><p class="lead">Có một lá thư đang chờ. Cho tụi mình biết tên để ghi lên phong bì nhé.</p></div>
+  <form class="card" id="f" style="margin:18px 18px 0;z-index:2"><h2><label for="in">Bạn muốn được gọi là gì?</label></h2><p class="note">Tên thật, biệt danh, tên ở nhà, gì cũng được.</p><input class="in" id="in" maxlength="20" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done" value="${esc(S.name)}"><button class="go" id="go" style="margin-top:12px">Ghi lên phong bì</button></form>
+  <div class="peekers" style="position:relative;z-index:1;margin:auto 0 0" aria-hidden="true">${['chip', 'mai', 'mochi', 'bo'].map(k => friend(k)).join('')}</div></div>`);
+  const clean = () => $('#in').value.replace(/\s+/g, ' ').trim(), ok = () => { $('#go').disabled = !clean(); }; ok();
+  $('#in').oninput = ok;
+  $('#f').onsubmit = e => { e.preventDefault(); if (!clean()) return; S.name = clean(); S.scr = 'letter'; go(); }; };
 const letter = () => {
-  set(`<div class="full big mail">${hills('land')}<div class="head"><h1>${S.name ? esc(called()) + ' ơi, có' : 'Có'} thư cho bạn nè!</h1><p class="lead">Ai đó vừa để lại ở cổng vườn.</p></div>
-  <button class="env" id="env" aria-label="Mở thư">${envelope}</button><div class="foot"><button class="go" id="go">Mở thư</button></div></div>`);
+  set(`<div class="full big mail">${hills('land')}<div class="head"><h1>${esc(called())} ơi, có thư cho bạn nè!</h1><p class="lead">Ai đó vừa để lại ở cổng vườn.</p></div>
+  <button class="env" id="env" aria-label="Mở thư">${envelope(esc(S.name))}</button><div class="foot"><button class="go" id="go">Mở thư</button><button class="txt" id="nm">Sửa tên gọi</button></div></div>`);
   const openIt = () => { const e = $('#env'); if (e.classList.contains('on')) return; e.classList.add('on'); $('#go').disabled = true;
     const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
     setTimeout(() => { const f = e.querySelector('.flap'); f && f.parentNode.insertBefore(f, f.parentNode.querySelector('.paper')); }, still ? 0 : 420);
     setTimeout(() => { S.scr = 'read'; go(); }, still ? 50 : 1250); };
-  $('#env').onclick = openIt; $('#go').onclick = openIt; };
+  $('#env').onclick = openIt; $('#go').onclick = openIt; $('#nm').onclick = () => { S.scr = 'name'; go(); }; };
 const readIt = () => {
-  set(`<div class="full" style="position:relative">${petals()}<div class="note-paper"><h1>Chào ${S.name ? esc(called()) : 'bạn'},</h1>${(CFG.letter || []).map(l => `<p>${esc(l)}</p>`).join('')}<p class="sign">${esc(CFG.sign || '')}</p></div>
+  set(`<div class="full" style="position:relative">${petals()}<div class="note-paper"><h1>Chào ${esc(called())},</h1>${(CFG.letter || []).map(l => `<p>${esc(l)}</p>`).join('')}<p class="sign">${esc(CFG.sign || '')}</p></div>
   <div class="peekers" aria-hidden="true">${['ngoc', 'dau', 'sim', 'com'].map(k => friend(k, 'cheer')).join('')}</div><div class="foot"><button class="go" id="go">Mở cổng vườn</button></div></div>`);
   $('#go').onclick = () => { S.scr = 'choose'; go(); }; };
 
@@ -600,7 +611,7 @@ const tut = () => { const step = S.tut, nx = () => { S.tut++; if (S.tut > 3) S.s
   const wrap = (bub, card, foot, mood) => set(`<div class="ask" style="padding-top:26px">${peek(bub, mood)}<div class="card">${card}</div></div><div class="foot">${foot}</div>`);
   const bub = t => { $('.bub').textContent = t; };
   if (step === 0) {
-    wrap(`Mình là ${palName()}. Làm thử một câu nhé: chạm vào nghĩa đúng.`, `<h2 class="en" lang="en">This is a <b>flower</b>.</h2><p class="note">“flower” nghĩa là gì?</p><div class="opts glow" id="o" style="border-radius:20px">${['cái cây', 'bông hoa', 'chiếc lá'].map((o, i) => `<button data-i="${i}" aria-pressed="false">${o}</button>`).join('')}</div>`, `<button class="go" id="go" disabled>Tiếp tục</button>${skip}`);
+    wrap(`Chào ${esc(called())}, mình là ${palName()}! Làm thử một câu nhé: chạm vào nghĩa đúng.`, `<h2 class="en" lang="en">This is a <b>flower</b>.</h2><p class="note">“flower” nghĩa là gì?</p><div class="opts glow" id="o" style="border-radius:20px">${['cái cây', 'bông hoa', 'chiếc lá'].map((o, i) => `<button data-i="${i}" aria-pressed="false">${o}</button>`).join('')}</div>`, `<button class="go" id="go" disabled>Tiếp tục</button>${skip}`);
     $('#o').onclick = e => { const b = e.target.closest('button'); if (!b) return; press($('#o'), b); const ok = b.dataset.i === '1'; $('#o').classList.remove('glow'); $('#go').disabled = !ok; bub(ok ? 'Chuẩn rồi! Giờ bấm Tiếp tục.' : 'Chưa đúng, không sao. Bạn chọn lại nhé.'); $('.peek .fr').outerHTML = friend(S.pal, ok ? 'cheer' : 'happy'); };
     $('#go').onclick = nx;
   } else if (step === 1) {
@@ -657,7 +668,7 @@ const write = () => {
 /* ---------- 6. does she like the companion? then hand in ---------- */
 const LIKE = ['Thích lắm!', 'Dễ thương, nhưng mình muốn xem bạn khác', 'Chưa hợp lắm'];
 const vote = () => {
-  set(`${bed(6, 0)}<div class="ask" style="padding-top:14px">${peek('Cả vườn nở rồi! Hỏi nhỏ một câu thôi…', 'cheer')}<div class="card"><h2>Bạn thấy ${palName()} thế nào?</h2><div class="opts" id="o">${LIKE.map((o, i) => `<button data-i="${i}" aria-pressed="${S.like === o}">${o}</button>`).join('')}</div></div></div>
+  set(`${bed(6, 0)}<div class="ask" style="padding-top:14px">${peek(`Cả vườn nở rồi, ${esc(called())} ơi! Hỏi nhỏ một câu thôi…`, 'cheer')}<div class="card"><h2>Bạn thấy ${palName()} thế nào?</h2><div class="opts" id="o">${LIKE.map((o, i) => `<button data-i="${i}" aria-pressed="${S.like === o}">${o}</button>`).join('')}</div></div></div>
   <div class="foot"><button class="go" id="go"${S.like ? '' : ' disabled'}>Nộp bài</button><button class="txt" id="ch">Đổi bạn đồng hành</button></div>`);
   $('#o').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.like = LIKE[+b.dataset.i]; press($('#o'), b); $('#go').disabled = false; save(); };
   $('#ch').onclick = () => { S.like = ''; S.scr = 'rechoose'; go(); };
@@ -712,7 +723,7 @@ const result = () => { const r = calc(), [n, t, d] = STAGE[r.stage];
   const miss = []; for (const p of ['vocab', 'grammar', 'listen']) for (const it of BANK[p]) if (it.id in S.a && S.a[it.id] !== 0) miss.push(`<div class="rv"><p>${it.s ? `<span lang="en">${it.s.replace('<u></u>', '…')}</span>` : it.q}</p><p class="ok">${it.o[0]}</p>${it.w ? `<p>${it.w}</p>` : ''}</div>`);
   for (const m of r.sm) if (!m.ok) miss.push(`<div class="rv"><p>Từ bạn nghe là</p><p class="ok" lang="en">${m.x[S.snd[m.i]]}</p><p>Dễ lẫn với “${m.x[1 - S.snd[m.i]]}”.</p></div>`);
   set(`<div><div class="top">${petals()}<p class="sent" id="sent" role="status"></p><h1>Chặng ${n}</h1><p><b>${t}.</b> ${d}</p></div>${pair(S.pal, S.prof.flower || 'sen', MATE)}
-  <section class="sec"><h2>Một khu vườn, hai người</h2><p>Cả sáu cây đã nở, nhờ bạn đó. ${MATE ? `Và đây là ${FRIENDS[MATE][0]}, bạn mèo của người viết lá thư lúc nãy.` : `Bên cạnh ${palName()} của bạn còn một ${palName()} nữa, của người viết lá thư lúc nãy.`} Khi cả hai cùng học, cây mới lớn.</p></section>
+  <section class="sec"><h2>Một khu vườn, hai người</h2><p>Cả sáu cây đã nở, nhờ bạn đó. ${MATE ? `Và đây là ${FRIENDS[MATE][0]}, bé mèo của ${esc(CFG.partnerName || 'người')}${CFG.partnerName ? ', người' : ''} viết lá thư lúc nãy.` : `Bên cạnh ${palName()} của bạn còn một ${palName()} nữa, của người viết lá thư lúc nãy.`} Khi cả hai cùng học, cây mới lớn.</p></section>
   <section class="sec s"><h2>Kỹ năng của bạn</h2>${lr('Từ vựng', r.lv.vocab)}${lr('Ngữ pháp', r.lv.grammar)}${lr('Nghe hiểu', r.lv.listen)}${row('Đọc hiểu', r.rd / 3 * 100, r.rd + '/3')}${r.snd === null ? row('Nghe âm', 0, 'Bỏ qua') : row('Nghe âm', r.snd / 8 * 100, r.snd + '/8')}<p class="note">Bài đọc của bạn ở mức ${LV[r.L]}. Đây là ước lượng để chọn bài học, không phải điểm thi chính thức.</p></section>
   <section class="sec"><h2>Tuần học đầu tiên</h2>${r.review ? '<p style="margin-bottom:14px">Mình sẽ ôn lại nhẹ nhàng trước khi lên chặng mới.</p>' : ''}<ol class="days">${week(r).map((w, i) => `<li><b>${i + 1}</b><span><strong>${w[0]}</strong><small>${w[1]}</small></span></li>`).join('')}</ol></section>
   <section class="sec b"><h2>Mở khóa: màu của khu vườn</h2><div class="new">${friend(S.pal, 'cheer')}<p class="bub">Có màu mới nè! Chạm thử một màu, cả khu vườn đổi theo.</p></div><div class="themes" id="th">${THEMES.map(([k, a, c]) => `<button data-k="${k}" aria-pressed="${S.t === k}" style="background:${c};box-shadow:inset 0 0 0 2px #ffffff99">${a}</button>`).join('')}</div></section>
@@ -721,9 +732,9 @@ const result = () => { const r = calc(), [n, t, d] = STAGE[r.stage];
   let sure = 0; $('#re').onclick = e => { if (!sure) { sure = 1; e.target.textContent = 'Bấm lần nữa để xóa và làm lại'; return; } const k = S; S = fresh(); S.name = k.name; S.t = k.t; go(); };
   deliver(r); };
 
-const back = () => { set(`<div class="full"><div class="intro">${friend(S.pal || 'dau', 'cheer', 0, 'bob')}<h2>Bạn quay lại rồi!</h2><p>${palName()} giữ chỗ cho bạn nè. Mình làm tiếp từ câu đang dở nhé.</p></div><div class="foot"><button class="go" id="go">Làm tiếp</button></div></div>`); $('#go').onclick = go; };
+const back = () => { set(`<div class="full"><div class="intro">${friend(S.pal || 'dau', 'cheer', 0, 'bob')}<h2>${esc(called())} quay lại rồi!</h2><p>${palName()} giữ chỗ cho bạn nè. Mình làm tiếp từ câu đang dở nhé.</p></div><div class="foot"><button class="go" id="go">Làm tiếp</button></div></div>`); $('#go').onclick = go; };
 const go = () => { save(); const s = S.scr;
-  if (s === 'letter') return letter(); if (s === 'read') return readIt(); if (s === 'choose') return choose(); if (s === 'rechoose') return choose('vote');
+  if (s === 'name') return askName(); if (s === 'letter') return letter(); if (s === 'read') return readIt(); if (s === 'choose') return choose(); if (s === 'rechoose') return choose('vote');
   if (s === 'tut') return tut(); if (s === 'prof') return prof(); if (s === 'vote') return vote(); if (s === 'result') return result();
   const n = next(); if (!n) { S.scr = 'vote'; return go(); }
   if (n.intro) return intro(n.p); if (n.p === 'write') return write(); ask(n); };
