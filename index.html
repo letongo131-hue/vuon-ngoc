@@ -105,6 +105,7 @@ textarea.in{resize:vertical;min-height:64px}
 .bubble2 small{display:block;color:var(--mute);font-weight:700;font-size:13px}
 .bubble2 .mini{margin-top:6px}
 .new{position:absolute;top:-8px;right:10px;background:var(--acc);color:#fff;border-radius:99px;padding:1px 8px;font:800 12px/1.5 Nunito,sans-serif;font-style:normal}
+.todo{color:var(--ink)!important;padding:6px 0!important}.todo b{color:var(--acc)}
 .empty{text-align:center;color:var(--mute);font-weight:700;padding:16px}
 /* join and intros */
 .join{padding:26px 22px 40px}
@@ -566,9 +567,9 @@ const MINE = new Audio();
 function recorder(box, max, done) {
   let st = 'idle', blob = null, t0 = 0, tick;
   const paint = () => {
-    box.innerHTML = st === 'rec' ? `<button class="mic on" data-r="stop">${MIC}<span>Đang ghi… <b class="num" id="secs">0</b>s · bấm để dừng</span></button>`
+    box.innerHTML = st === 'rec' ? `<button class="mic on" data-r="stop">${MIC}<span>Mình đang nghe… <b class="num" id="secs">0</b>s · bấm để dừng</span></button>`
       : st === 'has' ? `<div class="mine"><button class="mini" data-r="hear">${SPK} Nghe lại</button><button class="mini" data-r="again">${MIC} Ghi lại</button></div>`
-        : st === 'err' ? `<p class="err">Chưa mở được micro. Hãy cho phép Vườn Ngọc dùng micro trong Cài đặt rồi thử lại.</p><button class="mic" data-r="start">${MIC}<span>Thử lại</span></button>`
+        : st === 'err' ? `<p class="err">Mình chưa nghe được micro. Bạn cho Vườn Ngọc dùng micro trong Cài đặt rồi thử lại giúp mình nhé.</p><button class="mic" data-r="start">${MIC}<span>Thử lại</span></button>`
           : `<button class="mic" data-r="start">${MIC}<span>Bấm để ghi âm</span></button>`;
   };
   box.onclick = async e => {
@@ -587,13 +588,13 @@ function recorder(box, max, done) {
 }
 
 /* ---------- small pieces ---------- */
-const purse = () => `<div class="purse"><span class="chip" title="Hạt ngọc">${JADE}<span class="num">${beads()}</span></span><span class="chip" title="Giọt nắng">${DROP}<span class="num">${D().drops}</span></span><span class="chip" title="Chuỗi ngày">${LEAF}<span class="num">${streak()}</span><small>ngày</small></span></div>`;
+const purse = () => `<div class="purse"><span class="chip" title="Hạt ngọc">${JADE}<span class="num">${beads()}</span></span><span class="chip" title="Giọt nắng">${DROP}<span class="num">${D().drops}</span></span><span class="chip" title="Số ngày đã tưới vườn">${LEAF}<span class="num">${Object.values(D().days).filter(x => x.core).length}</span><small>ngày tưới</small></span></div>`;
 const held = () => SV.requests.filter(r => r.who === S.who && r.status !== 'no').reduce((a, r) => a + r.beads, 0);
 const beads = () => Math.max(0, D().earned - held());
 function streak(data = D()) { let d = today(), n = 0; if (!data.days[d]?.core) d = addDays(d, -1); while (data.days[d]?.core) { n++; d = addDays(d, -1); } return n; }
 const missed = (data = D()) => { const y = addDays(today(), -1); return y >= CFG.start && !data.days[y]?.core && !data.days[today()]?.core && Object.values(data.days).some(x => x.core); };
 let toastT; function toast(msg) { let el = document.querySelector('.toast'); if (!el) { el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); document.body.append(el); } el.textContent = msg; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 3200); }
-function banner() { let el = document.querySelector('.off'); if (online) return el?.remove(); if (!el) { el = document.createElement('div'); el.className = 'off'; el.textContent = 'Đang ngoại tuyến. Bài học vẫn được lưu trên máy.'; document.body.append(el); } }
+function banner() { let el = document.querySelector('.off'); if (online) return el?.remove(); if (!el) { el = document.createElement('div'); el.className = 'off'; el.textContent = 'Mạng đang nghỉ một chút. Đừng lo, bài học vẫn được giữ trên máy.'; document.body.append(el); } }
 const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 
@@ -607,7 +608,8 @@ function scene(mood, data = D(), pal = 'mochi', money = true) {
   return `<div class="scene"><svg class="land" viewBox="0 0 400 290" role="img" aria-label="Khu vườn có ${n} bông hoa"><path d="M-400 110C-200 50 -60 150 0 100C70 40 140 50 205 86C265 44 340 36 400 98C560 160 700 80 800 110V290H-400Z" fill="var(--far)"/><path d="M-400 170C-200 140 -60 220 0 166C90 126 150 134 215 158C285 128 340 132 400 160C560 220 700 140 800 170V290H-400Z" fill="var(--hill)"/>${sprout}${flowers}</svg>
     <div class="pal">${friend(pal, sad ? 'sleepy' : mood || 'happy')}</div>${pal === 'kid' ? `<div class="pal two">${friend('mochi', sad ? 'sleepy' : 'happy')}</div>` : ''}${money ? purse() : ''}</div>`;
 }
-const tabs = cur => `<nav class="tabs">${(S.who === 'thong' ? [['home', S.partner?.name || 'bạn ấy'], ['notes', 'Lời nhắn'], ['gifts', 'Quà']] : [['home', 'Vườn'], ['gifts', 'Kệ quà'], ['notes', 'Lời nhắn']]).map(([k, t]) => `<button data-tab="${k}"${k === cur ? ' aria-current="page"' : ''}>${{ home: LEAF, gifts: JADE, notes: MIC }[k]}${t}${k === 'notes' && unheard() ? `<i class="dot">${unheard()}</i>` : ''}</button>`).join('')}</nav>`;
+const tabs = cur => `<nav class="tabs">${(S.who === 'thong' ? [['home', S.partner?.name || 'bạn ấy'], ['notes', 'Lời nhắn'], ['gifts', 'Quà']] : [['home', 'Vườn'], ['gifts', 'Kệ quà'], ['notes', 'Lời nhắn']]).map(([k, t]) => `<button data-tab="${k}"${k === cur ? ' aria-current="page"' : ''}>${{ home: LEAF, gifts: JADE, notes: MIC }[k]}${t}${k === 'notes' && unheard() ? `<i class="dot">${unheard()}</i>` : ''}${k === 'gifts' && S.who === 'thong' && toDo() ? `<i class="dot">${toDo()}</i>` : ''}</button>`).join('')}</nav>`;
+const toDo = () => SV.requests.filter(r => r.status === 'ok' || r.status === 'waiting').length;
 const unheard = () => SV.notes.filter(n => n.to_who === S.who && !n.heard_at).length;
 
 /* ---------- screens ---------- */
@@ -625,7 +627,7 @@ function draw() {
 function joinScreen(err = '', typed = '') {
   const code = (typed || new URLSearchParams(location.hash.slice(1)).get('ma') || new URLSearchParams(location.search).get('ma') || '').toUpperCase();
   app.innerHTML = `<div class="join"><div class="duo">${friend('mochi', 'cheer')}${friend('kid', 'happy')}</div>
-    <h1>Vườn Ngọc</h1><p class="lead">Nhập mã Thông gửi để vào vườn. Chỉ cần nhập một lần trên mỗi máy.</p>
+    <h1>Vườn Ngọc</h1><p class="lead">Nhập mã Thông gửi để mở cổng vườn nhé. Mỗi máy chỉ cần nhập một lần thôi.</p>
     <form id="jf"><label class="lbl" for="code">Mã vào vườn</label><input class="in code" id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="Mã của bạn" value="${esc(code)}">
     <p class="err" role="alert">${esc(err)}</p><button class="go">Vào vườn</button></form></div>`;
   document.getElementById('jf').onsubmit = async e => {
@@ -639,14 +641,14 @@ function joinScreen(err = '', typed = '') {
       await pull().catch(() => {}); keep();
       if (location.hash) history.replaceState(null, '', location.pathname);
       await loadUnits(); tab = 'home'; draw();
-    } catch (e) { joinScreen(e.code === 'wrong' ? 'Mã này chưa đúng. Kiểm tra lại từng số nhé.' : e.code === 'wait' ? 'Thử sai nhiều lần quá nên cổng tạm khóa. Đợi khoảng một tiếng rồi thử lại nhé.' : 'Chưa kết nối được. Kiểm tra mạng rồi thử lại.', c); }
+    } catch (e) { joinScreen(e.code === 'wrong' ? 'Hình như mã chưa khớp. Bạn xem lại từng số giúp mình nhé.' : e.code === 'wait' ? 'Cổng vườn đang nghỉ một lát. Khoảng một tiếng nữa bạn thử lại giúp mình nhé.' : 'Mạng hơi chập chờn. Bạn thử lại sau một chút nhé.', c); }
   };
 }
 
 const WELCOME = () => [
   ['mochi', 'cheer', `Chào ${S.name}!`, 'Mình là Mochi. Từ hôm nay mình học cùng bạn mỗi ngày, ngay trong khu vườn này.'],
   ['mochi', 'happy', 'Mỗi ngày một buổi, khoảng 10 phút', 'Tưới vườn (ôn bài cũ), nghe chuyện của mình, học 8 từ mới và một điểm ngữ pháp, rồi luyện tai. Xong là vườn được tưới và bạn nhận 10 hạt ngọc.'],
-  ['kid', 'happy', 'Còn sức thì thêm 10 phút', `Vòng thêm là luyện nói và gửi một lời nhắn cho ${S.partner?.name || 'Thông'}. Thêm 5 hạt ngọc. Thứ Bảy, Chủ nhật chỉ ôn bài, không có bài mới.`],
+  ['kid', 'happy', 'Nếu còn vui thì thêm 10 phút', `Vòng thêm là luyện nói và gửi một lời nhắn cho ${S.partner?.name || 'Thông'}, được thêm 5 hạt ngọc. Thứ Bảy, Chủ nhật mình chỉ ôn nhẹ nhàng, không có bài mới.`],
   ['mochi', 'cheer', 'Hạt ngọc đổi được quà thật', 'Món đầu tiên trên Kệ quà là Túi ăn vặt bí mật, 40 hạt. Học đều thì ngày thứ ba là đổi được rồi đó!'],
 ];
 function welcome() {
@@ -664,15 +666,15 @@ function todayPlan() {
 }
 function home() {
   const p = todayPlan(), d = day(), y = addDays(today(), -1);
-  const add = !standalone && !D().tips.home ? `<section class="box tip"><h3>Đặt vườn lên màn hình chính</h3><p>${isIOS ? 'Bấm nút Chia sẻ của Safari, chọn “Thêm vào MH chính”.' : 'Mở menu của trình duyệt, chọn “Thêm vào màn hình chính”.'} Lần đầu mở từ biểu tượng mới, nhập lại mã <b class="num">${esc(S.code)}</b>.</p><button class="txt" data-a="hidetip">Để sau</button></section>` : '';
+  const add = !standalone && !D().tips.home ? `<section class="box tip"><h3>Đặt vườn lên màn hình chính</h3><p>${isIOS ? 'Bấm nút Chia sẻ của Safari, chọn “Thêm vào MH chính”.' : 'Mở menu của trình duyệt, chọn “Thêm vào màn hình chính”.'} Lần đầu mở từ biểu tượng mới, bạn nhập lại mã <b class="num">${esc(S.code)}</b> nhé.</p><button class="txt" data-a="hidetip">Để sau</button></section>` : '';
   let card;
   if (p.kind === 'lesson') card = `<p class="kick">Bài ${LESSONS().indexOf(p.l) + 1} · ${esc(niceDay(today()))}</p><h2 lang="en">${esc(p.l.title)}</h2><p>${esc(p.l.sub)}. Khoảng 10 phút.</p><button class="go" data-a="core">Bắt đầu</button>`;
   else if (p.kind === 'loading') card = `<p class="kick">${esc(niceDay(today()))}</p><h2>Đang mở bài hôm nay…</h2><p>Chờ một chút nhé.</p>`;
-  else if (p.kind === 'review') card = `<p class="kick">${esc(niceDay(today()))}</p><h2>${p.l ? 'Ngày ôn bài' : 'Bài mới đang tới'}</h2><p>${isLessonDay(today()) && !p.l ? 'Bài hôm nay sẽ có sớm thôi. Ôn bài vẫn tưới vườn như thường.' : isLessonDay(today()) ? 'Bài tiếp theo đang trên đường tới. Hôm nay ôn lại để vườn vẫn được tưới.' : 'Hôm nay không có bài mới. Ôn lại một chút để tưới vườn.'}</p><button class="go" data-a="core"${p.l ? '' : ' disabled'}>Tưới vườn</button>`;
-  else card = `<p class="kick">Đã tưới vườn hôm nay</p><h2>Giỏi quá!</h2><p>${d.extra ? 'Bạn đã làm cả vòng thêm. Hẹn bạn ngày mai nhé.' : 'Còn sức thì làm thêm vòng 10 phút: luyện nói và gửi lời nhắn cho ' + esc(S.partner?.name || 'Thông') + '. Thêm 5 hạt ngọc.'}</p>${d.extra ? '' : '<button class="go" data-a="extra">Vòng thêm 10 phút</button>'}${p.catchup ? `<button class="go soft" data-a="catch">Học bù: <span lang="en">${esc(p.catchup.title)}</span></button>` : ''}`;
+  else if (p.kind === 'review') card = `<p class="kick">${esc(niceDay(today()))}</p><h2>${p.l ? 'Ngày ôn bài' : 'Bài mới đang tới'}</h2><p>${isLessonDay(today()) && !p.l ? 'Bài hôm nay sắp tới rồi. Ôn bài vẫn tưới vườn như thường nhé.' : isLessonDay(today()) ? 'Bài tiếp theo đang trên đường tới. Hôm nay mình ôn lại để vườn vẫn được tưới nhé.' : 'Hôm nay không có bài mới. Mình ôn nhẹ nhàng một chút để tưới vườn nhé.'}</p><button class="go" data-a="core"${p.l ? '' : ' disabled'}>Tưới vườn</button>`;
+  else card = `<p class="kick">Đã tưới vườn hôm nay</p><h2>Giỏi quá!</h2><p>${d.extra ? 'Hôm nay bạn chăm quá. Nghỉ ngơi thôi, hẹn bạn ngày mai nhé.' : 'Nếu còn vui thì làm thêm vòng 10 phút: luyện nói và gửi lời nhắn cho ' + esc(S.partner?.name || 'Thông') + ', được thêm 5 hạt ngọc.'}</p>${d.extra ? '' : '<button class="go" data-a="extra">Vòng thêm 10 phút</button>'}${p.catchup ? `<button class="go soft" data-a="catch">Học tiếp bài sau: <span lang="en">${esc(p.catchup.title)}</span></button>` : ''}`;
   const fromHim = SV.notes.filter(n => n.to_who === S.who && !n.heard_at).length;
   return `<div class="page">${scene(d.core ? 'cheer' : null)}
-    ${missed() ? `<p class="sadline">Hôm qua vườn chưa được tưới nên hoa hơi rũ. Học một buổi hôm nay là tươi lại ngay.</p>` : ''}
+    ${missed() ? `<p class="sadline">Hoa hơi buồn ngủ vì nhớ bạn. Hôm nay mình tưới một chút là hoa tươi lại liền.</p>` : ''}
     <section class="today">${card}</section>${add}
     ${fromHim ? `<button class="box nudge" data-tab="notes">${friend('kid', 'happy')}<span><b>${esc(S.partner?.name || 'Thông')} gửi bạn ${fromHim} lời nhắn</b><small>Bấm để nghe</small></span></button>` : ''}
     <section class="box week"><h3>Tuần này</h3>${weekRow()}</section></div>`;
@@ -685,31 +687,31 @@ function weekRow() {
 /* gifts: she asks, Thông says yes */
 function giftsPage() {
   const b = beads(), units = Math.floor(doneCount() / 5);
-  const ok = s => !s.key_needed || (/1 chương/.test(s.key_needed) && units >= 1) || (/2 chương/.test(s.key_needed) && units >= 2);
+  const ok = s => !s.key_needed || (/1 chương/.test(s.key_needed) && units >= 1) || (/2 chương/.test(s.key_needed) && units >= 2) || (/chặng Nụ/.test(s.key_needed) && doneCount() >= 45);
   const mine = SV.requests.filter(r => r.who === S.who);
-  const word = { waiting: `Đang chờ ${esc(S.partner?.name || 'Thông')} trả lời`, ok: `${esc(S.partner?.name || 'Thông')} đồng ý rồi! Chờ nhận quà nhé`, given: 'Đã nhận quà', no: 'Lần này chưa được, hạt ngọc đã về lại túi' };
+  const word = { waiting: `Điều ước đã tới chỗ ${esc(S.partner?.name || 'Thông')}, chờ ${esc(S.partner?.name || 'Thông')} gật đầu nhé`, ok: `Quà là của bạn rồi! ${esc(S.partner?.name || 'Thông')} sẽ mang tới tận tay`, given: 'Bạn đã nhận quà', no: 'Để dịp khác nhé. Hạt ngọc đã về lại túi của bạn' };
   return `<div class="page"><header class="ph"><h1>Kệ quà</h1><p>Bạn đang có <b class="num">${b}</b> hạt ngọc. Mỗi buổi học được 10, vòng thêm được 5.</p></header>
-    <section class="box">${SV.shelf.length ? SV.shelf.map(s => `<div class="gift"><div class="g1"><strong>${esc(s.name)}</strong><button class="price num" data-gift="${s.id}"${b >= s.beads && ok(s) ? '' : ' disabled'} aria-label="Đổi ${esc(s.name)}, ${s.beads} hạt ngọc">${JADE}${s.beads}</button></div><div class="bar"><i style="width:${Math.min(100, b / s.beads * 100)}%"></i></div>${s.key_needed ? `<small>${ok(s) ? 'Đã có chìa khóa' : 'Cần thêm chìa khóa: ' + esc(s.key_needed.toLowerCase())}</small>` : ''}</div>`).join('') : '<p>Kệ quà đang được bày, mở lại sau một chút nhé.</p>'}</section>
-    ${mine.length ? `<section class="box"><h3>Quà đã xin</h3>${mine.map(r => `<div class="req"><strong>${esc(r.item_name)}</strong><small class="${r.status}">${word[r.status]}</small></div>`).join('')}</section>` : ''}
-    <section class="box"><h3>Bạn muốn món quà khác?</h3><p>Viết ra đây, ${esc(S.partner?.name || 'Thông')} sẽ đặt giá rồi bày lên kệ.</p><form id="wf"><input class="in" id="wish" maxlength="120" placeholder="Ví dụ: một buổi đi xem hoa"><button class="go">Gửi điều ước</button></form></section></div>`;
+    <section class="box">${SV.shelf.length ? SV.shelf.map(s => `<div class="gift"><div class="g1"><strong>${esc(s.name)}</strong><button class="price num" data-gift="${s.id}"${b >= s.beads && ok(s) ? '' : ' disabled'} aria-label="Đổi ${esc(s.name)}, ${s.beads} hạt ngọc">${JADE}${s.beads}</button></div><div class="bar"><i style="width:${Math.min(100, b / s.beads * 100)}%"></i></div>${s.key_needed ? `<small>${ok(s) ? 'Đã mở khóa' : 'Mở khóa khi bạn ' + esc(s.key_needed.charAt(0).toLowerCase() + s.key_needed.slice(1))}</small>` : ''}</div>`).join('') : '<p>Kệ quà đang được bày, mở lại sau một chút nhé.</p>'}</section>
+    ${mine.length ? `<section class="box"><h3>Quà bạn đã đổi</h3>${mine.map(r => `<div class="req"><strong>${esc(r.item_name)}</strong>${r.note ? `<small>“${esc(r.note)}”</small>` : ''}<small class="${r.status}">${word[r.status]}</small></div>`).join('')}</section>` : ''}
+    <section class="box"><h3>Bạn đang thích món quà nào khác?</h3><p>Viết vào đây nhé, ${esc(S.partner?.name || 'Thông')} sẽ đặt giá rồi bày lên kệ cho bạn.</p><form id="wf"><input class="in" id="wish" maxlength="120" placeholder="Ví dụ: một buổi đi xem hoa"><button class="go">Gửi điều ước</button></form></section></div>`;
 }
 
 /* notes: voice or one line of text, both ways */
 function notesPage() {
   const other = esc(S.partner?.name || (S.who === 'bich' ? 'Thông' : 'bạn ấy'));
-  return `<div class="page"><header class="ph"><h1>Lời nhắn</h1><p>${S.who === 'bich' ? `Nói với ${other} bằng tiếng Anh, sai cũng không sao. ${other} trả lời bằng giọng nói.` : `Trả lời ${other} bằng giọng nói, bằng tiếng Anh. Đáp lại điều bạn ấy nói, đừng sửa lỗi.`}</p></header>
+  return `<div class="page"><header class="ph"><h1>Lời nhắn</h1><p>${S.who === 'bich' ? `Nói với ${other} bằng tiếng Anh nhé. Nói sao cũng được, không ai chấm điểm đâu. ${other} sẽ trả lời bằng giọng nói.` : `Trả lời ${other} bằng giọng nói, bằng tiếng Anh. Đáp lại điều bạn ấy nói, đừng sửa lỗi.`}</p></header>
     <section class="box"><h3>Gửi cho ${other}</h3><div id="nrec"></div><textarea class="in" id="nwords" maxlength="300" rows="2" placeholder="Hoặc viết một dòng"></textarea><p class="err" id="nerr" role="alert"></p><button class="go" id="nsend">Gửi</button></section>
-    <section class="list">${SV.notes.length ? SV.notes.map(n => `<div class="msg ${n.from_who === S.who ? 'me' : 'you'}"><div class="who">${friend(n.from_who === 'thong' ? 'kid' : 'mochi', 'happy')}</div><div class="bubble2"><small>${n.from_who === S.who ? 'Bạn' : other} · ${esc(ago(n.at))}${n.from_who === S.who && n.heard_at ? ' · đã nghe' : ''}</small>${n.words ? `<p>${esc(n.words)}</p>` : ''}${n.has_audio ? `<button class="mini" data-play="${n.id}">${SPK} Nghe</button>` : ''}${n.to_who === S.who && !n.heard_at ? '<i class="new">mới</i>' : ''}</div></div>`).join('') : `<p class="empty">Chưa có lời nhắn nào. Gửi lời đầu tiên đi!</p>`}</section></div>`;
+    <section class="list">${SV.notes.length ? SV.notes.map(n => `<div class="msg ${n.from_who === S.who ? 'me' : 'you'}"><div class="who">${friend(n.from_who === 'thong' ? 'kid' : 'mochi', 'happy')}</div><div class="bubble2"><small>${n.from_who === S.who ? 'Bạn' : other} · ${esc(ago(n.at))}${n.from_who === S.who && n.heard_at ? ' · đã nghe' : ''}</small>${n.words ? `<p>${esc(n.words)}</p>` : ''}${n.has_audio ? `<button class="mini" data-play="${n.id}">${SPK} Nghe</button>` : ''}${n.to_who === S.who && !n.heard_at ? '<i class="new">mới</i>' : ''}</div></div>`).join('') : `<p class="empty">Chưa có lời nhắn nào. Bạn gửi lời đầu tiên nhé!</p>`}</section></div>`;
 }
 let noteBlob = null, noteRec = null;
 function wireNotes() {
   noteBlob = null; noteRec?.stop(); noteRec = recorder(document.getElementById('nrec'), 25, b => { noteBlob = b; });
   document.getElementById('nsend').onclick = async e => {
     const words = document.getElementById('nwords').value.trim(), err = document.getElementById('nerr');
-    if (!noteBlob && !words) { err.textContent = 'Ghi âm hoặc viết một dòng trước đã.'; return; }
+    if (!noteBlob && !words) { err.textContent = 'Bạn ghi âm hoặc viết một dòng trước nhé.'; return; }
     e.target.disabled = true; e.target.textContent = 'Đang gửi…';
     try { await sendNote(noteBlob, words); toast(`Đã gửi cho ${S.partner?.name || ''}`); await pull().catch(() => {}); draw(); }
-    catch (x) { err.textContent = 'Chưa gửi được. Kiểm tra mạng rồi bấm Gửi lần nữa.'; e.target.disabled = false; e.target.textContent = 'Gửi'; }
+    catch (x) { err.textContent = 'Mạng hơi chập chờn nên chưa gửi được. Bạn bấm Gửi lại giúp mình nhé.'; e.target.disabled = false; e.target.textContent = 'Gửi'; }
   };
 }
 async function sendNote(blob, words) { const audio = blob ? await b64(blob) : ''; return rpc('garden_note', { p_key: S.key, p_mime: blob ? blob.type : '', p_audio: audio, p_words: words || '' }); }
@@ -722,13 +724,13 @@ async function playNote(id, btn) {
     btn.innerHTML = `${SPK} Nghe lại`;
     const n = SV.notes.find(x => x.id === id);
     if (n && n.to_who === S.who && !n.heard_at) { n.heard_at = new Date().toISOString(); keep(); rpc('garden_note_heard', { p_key: S.key, p_id: id }).catch(() => {}); }
-  } catch { btn.innerHTML = `${SPK} Chưa phát được, thử lại`; }
+  } catch { btn.innerHTML = `${SPK} Bấm để nghe lại nhé`; }
 }
 
 /* Thông's side */
 function thongHome() {
   const P = SV.partnerState?.data ? Object.assign(blank(), SV.partnerState.data) : blank(), t = today(), dd = P.days[t] || {};
-  const name = esc(S.partner?.name || 'bạn ấy'), wait = SV.requests.filter(r => r.status === 'waiting').length, notes = SV.notes.filter(n => n.to_who === 'thong' && !n.heard_at).length;
+  const name = esc(S.partner?.name || 'bạn ấy'), wait = SV.requests.filter(r => r.status === 'waiting').length, give = SV.requests.filter(r => r.status === 'ok'), notes = SV.notes.filter(n => n.to_who === 'thong' && !n.heard_at).length;
   const lastDays = Array.from({ length: 7 }, (_, i) => addDays(t, i - 6));
   const rv = Object.values(P.days).reduce((a, x) => x.rv ? [a[0] + x.rv[0], a[1] + x.rv[1]] : a, [0, 0]);
   return `<div class="page">${scene('happy', P, 'kid', false)}
@@ -736,14 +738,14 @@ function thongHome() {
     <p>${dd.core ? (dd.extra ? 'Làm cả vòng thêm nữa.' : 'Chưa làm vòng thêm.') : 'Buổi học thường vào buổi tối, sau giờ làm.'}${SV.partnerState?.at ? ` Cập nhật ${esc(ago(SV.partnerState.at))}.` : ''}</p>
     <ol class="wk">${lastDays.map(s => `<li class="${P.days[s]?.core ? 'ok' : ''}${s === t ? ' now' : ''}"><span>${+s.slice(8)}/${+s.slice(5, 7)}</span><b>${P.days[s]?.core ? LEAF : ''}</b></li>`).join('')}</ol></section>
     <section class="box stats"><div><b class="num">${streak(P)}</b><small>ngày liền</small></div><div><b class="num">${Object.keys(P.done).length}</b><small>bài đã học / 45</small></div><div><b class="num">${Math.max(0, P.earned - SV.requests.filter(r => r.who === 'bich' && r.status !== 'no').reduce((a, r) => a + r.beads, 0))}</b><small>hạt ngọc</small></div><div><b class="num">${rv[1] ? Math.round(rv[0] / rv[1] * 100) + '%' : '–'}</b><small>ôn bài nhớ đúng</small></div></section>
-    ${notes || wait ? `<section class="box"><h3>Việc của bạn</h3>${notes ? `<button class="go soft" data-tab="notes">${notes} lời nhắn mới của ${name}</button>` : ''}${wait ? `<button class="go soft" data-tab="gifts">${wait} món quà đang chờ bạn trả lời</button>` : ''}</section>` : ''}
+    ${notes || wait || give.length ? `<section class="box"><h3>Việc của bạn</h3>${give.map(r => `<p class="todo">${name} vừa đổi <b>${esc(r.item_name)}</b>. Nhớ mang quà tới nhé!</p>`).join('')}${notes ? `<button class="go soft" data-tab="notes">${notes} lời nhắn mới của ${name}</button>` : ''}${wait ? `<button class="go soft" data-tab="gifts">Điều ước to bự của ${name} đang chờ bạn gật đầu</button>` : ''}${give.length ? '<button class="go soft" data-tab="gifts">Đánh dấu quà đã trao</button>' : ''}</section>` : ''}
     <section class="box"><h3>Mã vào vườn của ${name}</h3><p>Mã của ${name} không hết hạn, đổi điện thoại vẫn dùng lại được. Chỉ đổi mã khi mã bị lộ. Máy đã vào vườn thì vẫn ở lại.</p><div id="newcode"></div><button class="go soft" data-a="code">Đổi sang mã mới</button></section>
     <p class="fine">Bài học riêng của bạn và vườn chung sẽ có trong bản cập nhật tới.</p></div>`;
 }
 function thongGifts() {
-  const name = esc(S.partner?.name || 'bạn ấy'), st = { waiting: 'Đang chờ bạn', ok: 'Đã đồng ý, chưa trao', given: 'Đã trao', no: 'Đã từ chối' };
-  return `<div class="page"><header class="ph"><h1>Quà của ${name}</h1><p>Đồng ý thì hạt ngọc được giữ lại. Trao quà xong bấm “Đã trao”.</p></header>
-    <section class="box">${SV.requests.length ? SV.requests.map(r => `<div class="req"><strong>${esc(r.item_name)} · <span class="num">${r.beads}</span> hạt</strong><small>${esc(ago(r.at))} · ${st[r.status]}</small><div class="row">${r.status === 'waiting' ? `<button class="mini" data-dec="ok" data-id="${r.id}">Đồng ý</button><button class="mini" data-dec="no" data-id="${r.id}">Chưa được</button>` : r.status === 'ok' ? `<button class="mini" data-dec="given" data-id="${r.id}">Đã trao</button>` : ''}</div></div>`).join('') : `<p>${name} chưa xin món quà nào.</p>`}</section>
+  const name = esc(S.partner?.name || 'bạn ấy'), st = { waiting: 'Điều ước chờ bạn gật đầu', ok: 'Đã đổi, chờ bạn mang tới', given: 'Đã trao', no: 'Để dịp khác' };
+  return `<div class="page"><header class="ph"><h1>Quà của ${name}</h1><p>Quà ${name} đổi bằng hạt ngọc tự kiếm là của bạn ấy rồi, bạn chỉ cần mang tới và bấm “Đã trao”. Riêng Điều ước to bự thì bạn gật đầu trước.</p></header>
+    <section class="box">${SV.requests.length ? SV.requests.map(r => `<div class="req"><strong>${esc(r.item_name)} · <span class="num">${r.beads}</span> hạt</strong>${r.note ? `<small>“${esc(r.note)}”</small>` : ''}<small>${esc(ago(r.at))} · ${st[r.status]}</small><div class="row">${r.status === 'waiting' ? `<button class="mini" data-dec="ok" data-id="${r.id}">Gật đầu</button><button class="mini" data-dec="no" data-id="${r.id}">Để dịp khác</button>` : r.status === 'ok' ? `<button class="mini" data-dec="given" data-id="${r.id}">Đã trao</button>` : ''}</div></div>`).join('') : `<p>${name} chưa đổi món quà nào.</p>`}</section>
     <section class="box"><h3>Điều ước của ${name}</h3>${SV.wishes.length ? SV.wishes.map(w => `<form class="wish" data-wish="${w.id}"><p>“${esc(w.words)}”</p><input class="in" name="n" maxlength="80" value="${esc(w.words)}" aria-label="Tên món quà"><input class="in num" name="b" type="number" min="1" inputmode="numeric" placeholder="Giá, ví dụ 300" aria-label="Giá bằng hạt ngọc"><button class="go soft">Bày lên kệ</button></form>`).join('') : `<p>Chưa có điều ước mới.</p>`}</section>
     <section class="box"><h3>Kệ quà hiện tại</h3>${SV.shelf.map(s => `<div class="req"><strong>${esc(s.name)}</strong><small><span class="num">${s.beads}</span> hạt${s.key_needed ? ' · ' + esc(s.key_needed) : ''}</small></div>`).join('')}</section></div>`;
 }
@@ -759,10 +761,13 @@ app.addEventListener('click', async e => {
   if (a === 'catch') return startCatch();
   if (a === 'code') { if (!confirm('Đổi mã? Mã cũ sẽ không dùng được nữa.')) return; t.disabled = true; try { const c = await rpc('garden_new_code', { p_key: S.key }); const link = `${location.origin}${location.pathname}#ma=${c}`; document.getElementById('newcode').innerHTML = `<p class="code-big num">${esc(c)}</p><p class="fine">Gửi đường link này cho bạn ấy:</p><input class="in" readonly value="${esc(link)}" onclick="this.select()">`; } catch { toast('Chưa tạo được mã. Kiểm tra mạng nhé.'); } t.disabled = false; return; }
   if (t.dataset.gift) {
-    const s = SV.shelf.find(x => x.id === +t.dataset.gift); if (!s || !confirm(`Đổi ${s.beads} hạt ngọc lấy “${s.name}”?`)) return;
+    const s = SV.shelf.find(x => x.id === +t.dataset.gift); if (!s) return;
+    let note = null;
+    if (s.needs_ok) { note = prompt(`${s.name}: bạn ước điều gì? Viết ra đây, ${S.partner?.name || 'Thông'} sẽ gật đầu rồi biến nó thành thật.`); if (!note || !note.trim()) return; }
+    else if (!confirm(`Đổi ${s.beads} hạt ngọc lấy “${s.name}” nhé?`)) return;
     t.disabled = true;
-    try { await push(); await rpc('garden_request', { p_key: S.key, p_item: s.id }); await pull(); toast(`Đã xin “${s.name}”. ${S.partner?.name || 'Thông'} sẽ trả lời sớm.`); draw(); }
-    catch { t.disabled = false; toast('Chưa đổi được. Kiểm tra mạng rồi thử lại nhé.'); }
+    try { await push(); await rpc('garden_request', { p_key: S.key, p_item: s.id, p_note: note }); await pull(); toast(s.needs_ok ? `Điều ước đã tới chỗ ${S.partner?.name || 'Thông'}. Chờ một chút nhé!` : `Đổi xong “${s.name}”! Quà là của bạn rồi, ${S.partner?.name || 'Thông'} sẽ mang tới tận tay.`); draw(); }
+    catch { t.disabled = false; toast('Mạng hơi chập chờn nên chưa đổi được. Bạn thử lại giúp mình nhé.'); }
   }
   if (t.dataset.play) return playNote(+t.dataset.play, t);
   if (t.dataset.dec) { t.disabled = true; try { await rpc('garden_decide', { p_key: S.key, p_id: +t.dataset.id, p_status: t.dataset.dec }); await pull(); draw(); } catch { toast('Chưa lưu được. Thử lại nhé.'); t.disabled = false; } }
@@ -770,7 +775,7 @@ app.addEventListener('click', async e => {
 app.addEventListener('submit', async e => {
   if (e.target.id === 'wf') {
     e.preventDefault(); const v = document.getElementById('wish').value.trim(); if (!v) return;
-    try { await rpc('garden_wish', { p_key: S.key, p_words: v }); toast(`Đã gửi điều ước cho ${S.partner?.name || 'Thông'}`); document.getElementById('wish').value = ''; } catch { toast('Chưa gửi được. Thử lại nhé.'); }
+    try { await rpc('garden_wish', { p_key: S.key, p_words: v }); toast(`Đã gửi điều ước cho ${S.partner?.name || 'Thông'}`); document.getElementById('wish').value = ''; } catch { toast('Mạng hơi chập chờn. Bạn thử lại sau một chút nhé.'); }
   }
   if (e.target.dataset.wish) {
     e.preventDefault(); const f = e.target, n = f.n.value.trim(), b = parseInt(f.b.value, 10); if (!n || !(b > 0)) return toast('Điền tên và giá trước đã.');
@@ -815,16 +820,16 @@ function lessonSteps(l) {
   const w = l.words.map(x => ({ t: 'word', w: x }));
   const quick = shuffle(l.words).slice(0, 4).map((x, n) => ({ t: 'pick', listen: x[0], q: 'Nghe và chọn nghĩa đúng', a: x[1], wrong: shuffle(l.words.filter(y => y !== x)).slice(0, 2).map(y => y[1]) }));
   return [phase('mochi', 'Chuyện của Mochi', `Tập ${LESSONS().indexOf(l) + 1}. Nghe trước, chạm vào câu để xem nghĩa.`), { t: 'story', l },
-    phase('mochi', '8 từ mới', 'Nghe từng từ và câu ví dụ, rồi chọn nghĩa thử xem.'), ...w, ...quick,
+    phase('mochi', '8 từ mới', 'Nghe từng từ và câu ví dụ, rồi mình chọn nghĩa thử xem nhé.'), ...w, ...quick,
     { t: 'rule', l }, ...l.drill.map(x => drillStep(x)),
     phase('dau', l.ears.name, l.ears.vi), ...shuffle(l.ears.pairs.concat(l.ears.pairs)).slice(0, 6).map(p => earStep(p))];
 }
 function startCore() {
   const p = todayPlan(); let steps = [];
   const rv = reviews(p.kind === 'lesson' ? 12 : 20, p.kind === 'lesson' ? 0 : 8);
-  if (rv.length) steps.push(phase('mochi', 'Tưới vườn', `Ôn ${rv.length} thẻ cũ. Nhớ đúng thì thẻ hẹn bạn lâu hơn mới gặp lại.`), ...rv);
+  if (rv.length) steps.push(phase('mochi', 'Tưới vườn', `Ôn lại ${rv.length} thẻ cũ. Thẻ nào bạn nhớ rồi sẽ hẹn bạn lâu hơn mới gặp lại.`), ...rv);
   if (p.kind === 'lesson') steps.push(...lessonSteps(p.l));
-  else if (p.l) steps.push(phase('mochi', 'Nghe lại chuyện', 'Đọc lại tập gần nhất, lần này thử đoán nghĩa trước khi chạm.'), { t: 'story', l: p.l }, phase('dau', p.l.ears.name, p.l.ears.vi), ...shuffle(p.l.ears.pairs).slice(0, 4).map(x => earStep(x)));
+  else if (p.l) steps.push(phase('mochi', 'Nghe lại chuyện', 'Đọc lại tập gần nhất, lần này bạn thử đoán nghĩa trước khi chạm nhé.'), { t: 'story', l: p.l }, phase('dau', p.l.ears.name, p.l.ears.vi), ...shuffle(p.l.ears.pairs).slice(0, 4).map(x => earStep(x)));
   R = { kind: 'core', lesson: p.kind === 'lesson' ? p.l : null, steps: steps.concat({ t: 'done' }), i: 0, ok: 0, tot: 0, t0: Date.now(), again: [] };
   step();
 }
@@ -873,7 +878,7 @@ function answer(ok, x, right) {
   grade(x.card, ok); x.card = null;
   const sh = document.getElementById('sheet');
   sh.className = 'sheet ' + (ok ? 'good' : 'bad'); sh.hidden = false;
-  sh.innerHTML = `<p class="v">${ok ? pick(['Đúng rồi!', 'Giỏi quá!', 'Chuẩn luôn!', 'Hay lắm!']) : 'Chưa đúng, không sao'}</p>${ok ? '' : `<p>Đáp án: <b lang="en">${esc(right)}</b></p>`}${x.hint ? `<p>${esc(x.hint)}</p>` : ''}<button class="go" data-s="next">Tiếp</button>`;
+  sh.innerHTML = `<p class="v">${ok ? pick(['Đúng rồi!', 'Giỏi quá!', 'Chuẩn luôn!', 'Hay lắm!']) : pick(['Không sao đâu!', 'Mình cùng xem lại nhé', 'Lần sau sẽ nhớ thôi!'])}</p>${ok ? '' : `<p>Câu đúng là: <b lang="en">${esc(right)}</b></p>`}${x.hint ? `<p>${esc(x.hint)}</p>` : ''}${!ok && !x.redo ? '<p>Lát nữa câu này quay lại để bạn thử lần nữa.</p>' : ''}<button class="go" data-s="next">Tiếp</button>`;
   app.querySelectorAll('.opts button,.tiles button,.line button,[data-s=check]').forEach(b => b.disabled = true);
   sh.querySelector('.go').focus({ preventScroll: true });
 }
@@ -883,7 +888,7 @@ app.addEventListener('click', async e => {
   if (t.dataset.say) return play(t.dataset.say, null, x.t === 'ear');
   if (t.dataset.show) { const s = t.querySelector('small'); s.hidden = !s.hidden; return; }
   const s = t.dataset.s;
-  if (s === 'quit') { if (confirm('Dừng buổi học? Lần sau mình học lại buổi này từ đầu.')) { live?.stop?.(); R = null; AU.pause(); save(); draw(); } return; }
+  if (s === 'quit') { if (confirm('Mình nghỉ ở đây nhé? Lần sau mình học lại buổi này từ đầu.')) { live?.stop?.(); R = null; AU.pause(); save(); draw(); } return; }
   if (s === 'next') { if (x.t === 'speak' && x.mine && R.blob) { D().tips['mine' + x.l.id] = 1; save(); sendNote(R.blob, `Bài nói đầu tiên, ${niceDay(today())}: ${x.line}`).catch(() => { D().tips['mine' + x.l.id] = 0; save(); }); } return next(); }
   if (t.dataset.f) { const k = t.dataset.f, less = R.lesson; R = null; if (k === 'extra') { R = { lesson: less }; return startExtra(); } return draw(); }
   if (s === 'all') { const lines = x.l.story.map(l => l[0]); return playList(lines, i => { app.querySelectorAll('[data-line]').forEach(li => li.classList.toggle('on', +li.dataset.line === i)); }, () => app.querySelectorAll('[data-line]').forEach(li => li.classList.remove('on'))); }
@@ -894,10 +899,10 @@ app.addEventListener('click', async e => {
   if (s === 'check') { const said = x.got.map(k => x.tiles[k].w).join(' '), ok = said === x.s; return answer(ok, x, x.s); }
   if (s === 'send') {
     const words = document.getElementById('nw').value.trim(), err = document.getElementById('nerr');
-    if (!R.blob && !words) { err.textContent = 'Ghi âm hoặc viết một dòng trước đã nhé.'; return; }
+    if (!R.blob && !words) { err.textContent = 'Bạn ghi âm hoặc viết một dòng trước nhé.'; return; }
     t.disabled = true; t.textContent = 'Đang gửi…';
     try { await sendNote(R.blob, words); toast(`Đã gửi cho ${S.partner?.name || 'Thông'}`); next(); }
-    catch { err.textContent = 'Chưa gửi được. Kiểm tra mạng rồi bấm gửi lại.'; t.disabled = false; t.textContent = 'Gửi lại'; }
+    catch { err.textContent = 'Mạng hơi chập chờn nên chưa gửi được. Bạn bấm gửi lại giúp mình nhé.'; t.disabled = false; t.textContent = 'Gửi lại'; }
   }
 });
 function paintLine(x) {
@@ -908,10 +913,10 @@ function finish() {
   const d = day(), mins = Math.max(1, Math.round((Date.now() - R.t0) / 6e4)); let got = 0, title, text;
   if (R.kind === 'core' && !d.core) {
     d.core = 1; got = 10; if (R.lesson) { d.les = R.lesson.id; D().done[R.lesson.id] = today(); addCards(R.lesson); }
-    title = 'Vườn đã được tưới!'; text = R.lesson ? `Xong bài “${R.lesson.title}”. ${R.ok}/${R.tot} câu đúng.` : `Ôn xong. ${R.ok}/${R.tot} câu đúng.`;
-  } else if (R.kind === 'catch' && !d.catchUp) { d.catchUp = 1; got = 5; D().done[R.lesson.id] = today(); addCards(R.lesson); title = 'Học bù xong!'; text = `Xong bài “${R.lesson.title}”.`; }
+    title = 'Vườn đã được tưới!'; text = R.lesson ? `Bạn đã học xong bài “${R.lesson.title}”, đúng ${R.ok} câu. Hay lắm!` : `Ôn xong rồi, đúng ${R.ok} câu. Vườn cảm ơn bạn nhé!`;
+  } else if (R.kind === 'catch' && !d.catchUp) { d.catchUp = 1; got = 5; D().done[R.lesson.id] = today(); addCards(R.lesson); title = 'Xong thêm một bài!'; text = `Bạn đã học xong bài “${R.lesson.title}”. Chăm quá đi!`; }
   else if (R.kind === 'extra' && !d.extra) { d.extra = 1; got = 5; title = 'Xong vòng thêm!'; text = 'Hôm nay bạn đã nói tiếng Anh thành tiếng. Thế là giỏi lắm rồi.'; }
-  else { title = 'Xong rồi!'; text = `${R.ok}/${R.tot} câu đúng.`; }
+  else { title = 'Xong rồi!'; text = `Bạn đúng ${R.ok} câu. Cảm ơn bạn đã ghé vườn!`; }
   D().earned += got; d.min = (d.min || 0) + mins;
   save(); log(R.kind, { lesson: R.lesson?.id || null, ok: R.ok, tot: R.tot, min: mins });
   const kind = R.kind;
