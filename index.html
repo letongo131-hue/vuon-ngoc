@@ -62,6 +62,9 @@ body.fixed{overflow:hidden}
 .ic.glow{animation:glow 1.3s ease-in-out infinite}@keyframes glow{50%{box-shadow:0 0 0 7px #6fc3ec88;transform:scale(1.06)}}
 .rail{position:absolute;right:10px;top:calc(62px + env(safe-area-inset-top,0px));display:grid;gap:10px;z-index:3}
 .plot{position:absolute;border:0;border-radius:16px;background:none;padding:0}.plot:active{background:#fffef955}
+.point{position:absolute;pointer-events:none;border-radius:18px;box-shadow:0 0 0 4px #fff,0 0 0 8px var(--acc);animation:pt 1.6s ease-in-out infinite;z-index:1}@keyframes pt{50%{box-shadow:0 0 0 4px #fff,0 0 0 12px #B8195A66}}
+.point p,.say2{position:absolute;margin:0;width:max-content;max-width:190px;padding:10px 14px;border-radius:16px;background:var(--acc);color:#fff;font-weight:800;font-size:15px;line-height:1.35}.point p{top:calc(100% + 16px)}.point .c0{left:0}.point .c1{left:50%;transform:translateX(-50%)}.point .c2{right:0}.say2{right:64px;top:4px}
+.today .upnext{margin:10px 0 14px}.upnext{padding:10px 14px;border-radius:14px;background:var(--goodbg)}.upnext small,.upnext strong{display:block}
 .gar.sad .farm{filter:saturate(.7)}
 .rain i{position:absolute;top:-20px;width:5px;height:16px;border-radius:4px;background:#6FC3EC;animation:rain 1.1s linear 2;z-index:4}@keyframes rain{to{transform:translateY(90vh);opacity:.3}}
 /* sheets */
@@ -657,7 +660,6 @@ const dnum = s => Math.round(Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.sli
 const dfrom = n => new Date(n * 864e5).toISOString().slice(0, 10);
 const addDays = (s, k) => dfrom(dnum(s) + k);
 const isLessonDay = s => { const w = new Date(dnum(s) * 864e5).getUTCDay(); return w > 0 && w < 6 && !CFG.offDays.includes(s); };
-const unlocked = s => { let c = 0; for (let n = dnum(CFG.start); n <= dnum(s); n++) if (isLessonDay(dfrom(n)) && !(dfrom(n) >= '2027-01-30' && dfrom(n) <= '2027-02-14')) c++; return Math.max(1, c); };
 const WEEKDAY = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
 const niceDay = s => `${WEEKDAY[new Date(dnum(s) * 864e5).getUTCDay()]}, ${+s.slice(8)}/${+s.slice(5, 7)}`;
 const ago = t => { const m = (Date.now() - new Date(t)) / 6e4; return m < 2 ? 'vừa xong' : m < 60 ? `${Math.round(m)} phút trước` : m < 1440 ? `${Math.round(m / 60)} giờ trước` : `${Math.round(m / 1440)} ngày trước`; };
@@ -685,12 +687,13 @@ async function rpc(fn, args) {
 }
 const lost = e => { if (e && e.code === '28000') { S = null; localStorage.removeItem(STORE); draw(); return true; } return false; };
 async function push() { if (!S?.key) return; try { const r = await rpc('garden_save', { p_key: S.key, p_data: S.data, p_rev: S.rev }); if (r > S.rev) await pull(); } catch (e) { lost(e); } banner(); }
+let synced = false; // true once this phone has read the newest saved garden
 async function pull() {
   const r = await rpc('garden_load', { p_key: S.key });
   S.name = r.me.name; S.partner = r.partner;
   if (r.state && r.state.rev > (S.rev || 0)) { S.data = Object.assign(blank(), r.state.data); S.rev = r.state.rev; }
   SV = { notes: r.notes || [], shelf: r.shelf || [], requests: r.requests || [], wishes: r.wishes || [], partnerState: r.partnerState };
-  keep();
+  synced = true; keep();
 }
 const log = (kind, data) => rpc('garden_log', { p_key: S.key, p_kind: kind, p_data: data }).catch(() => {});
 
@@ -721,14 +724,8 @@ const inTet = (d = today()) => UNITS.tet && d >= UNITS.tet.from && d <= UNITS.te
 function nextLesson() {
   const left = l => !D().done[l.id];
   if (S.who === 'thong') return STUDY.find(left);
-  if (inTet()) return unitLessons('tet').find(left);
-  return LESSONS().find(l => left(l) && (UNITS[l.unit].from || '') <= today());
-}
-/* behind the calendar: she can take one more lesson the same day, if she likes */
-function isBehind() {
-  if (S.who === 'thong') return false;
-  if (inTet()) { let c = 0; for (let d = UNITS.tet.from; d <= today(); d = addDays(d, 1)) if (isLessonDay(d)) c++; return unitLessons('tet').filter(l => D().done[l.id]).length < c; }
-  return doneCount() < unlocked(today());
+  const tet = () => unitLessons('tet').find(left), main = () => LESSONS().find(left);
+  return inTet() ? tet() || main() : main() || tet();
 }
 const SUBJ = { phil: 'Triết học', astro: 'Thiên văn', hist: 'Lịch sử' };
 const lessonLabel = l => l.subj ? SUBJ[l.subj] : l.unit === 'tet' ? `Tết · Bài ${unitLessons('tet').findIndex(x => x.id === l.id) + 1}` : `Bài ${LESSONS().findIndex(x => x.id === l.id) + 1}`;
@@ -840,8 +837,10 @@ const PLOTS = [0, 0, 0, 0, 150, 250, 400, 600, 850, 1150, 1500, 1900], PETS = [3
 const farm = (d = D()) => Object.assign({ plants: {}, plots: [], pets: [], deco: {}, away: {} }, d.farm);
 const seedList = () => Object.keys(SEED).filter(k => !SEASON[k] || (today() >= SEASON[k][0] && today() <= SEASON[k][1]));
 const watered = d => ((D().days[d]?.core ? 1 : 0) + (partnerData().days[d]?.core ? 1 : 0)) / 2;
-/* a full can is one day of growth, half a can is half a day */
-function grown(pl) { let g = 0; for (const d of new Set([...Object.keys(D().days), ...Object.keys(partnerData().days)])) if (d > pl.d) g += watered(d); else if (d === pl.d) g += Math.max(0, watered(d) - (pl.w || 0)); return Math.min(1, g / SEED[pl.k][1]); }
+/* a full can is one day of growth, half a can is half a day, and each extra lesson adds half a day.
+   s = growth a gift plant already had when it was given */
+const water = d => watered(d) + ((D().days[d]?.more || 0) + (partnerData().days[d]?.more || 0)) / 2;
+function grown(pl) { let g = pl.s || 0; for (const d of new Set([...Object.keys(D().days), ...Object.keys(partnerData().days)])) if (d > pl.d) g += water(d); else if (d === pl.d) g += Math.max(0, water(d) - (pl.w || 0)); return Math.min(1, g / SEED[pl.k][1]); }
 function field() {
   const a = farm(), b = farm(partnerData()), out = {};
   for (const [who, f] of [[1, a], [0, b]]) for (const i in f.plants) { const x = { ...f.plants[i], mine: who }; if (!out[i] || x.t < out[i].t) out[i] = x; }
@@ -854,13 +853,29 @@ function plantArt(k, g) { return `<svg viewBox="-46 -84 92 98" aria-hidden="true
 const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 11V8a4.5 4.5 0 0 1 9 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/><rect x="5" y="11" width="14" height="10" rx="3" fill="currentColor"/></svg>';
 const SHOP = '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M7 18V34H33V18" fill="#FFFEF9" stroke="#24401A" stroke-width="2.6" stroke-linejoin="round"/><path d="M5 9H35L38 17Q36 22 32 19Q28 23 24 19Q20 23 16 19Q12 23 8 19Q4 22 2 17Z" fill="#F79BBB" stroke="#24401A" stroke-width="2.6" stroke-linejoin="round"/><path d="M16 34V25H24V34" fill="#CDEBA2" stroke="#24401A" stroke-width="2.6"/></svg>';
 const canIcon = f => `<svg viewBox="0 0 44 40" aria-hidden="true"><defs><clipPath id="cw"><path d="M12 13H30V35H12Z"/></clipPath></defs><path d="M30 20L40 11M37 8L43 14" stroke="#24401A" stroke-width="3" stroke-linecap="round"/><path d="M12 18C3 16 3 30 12 29" fill="none" stroke="#24401A" stroke-width="3"/><path d="M12 13H30V32Q30 35 27 35H15Q12 35 12 32Z" fill="#fff"/><rect x="12" y="${35 - 22 * f}" width="18" height="${22 * f}" fill="#6FC3EC" clip-path="url(#cw)"/><path d="M12 13H30V32Q30 35 27 35H15Q12 35 12 32Z" fill="none" stroke="#24401A" stroke-width="2.8" stroke-linejoin="round"/></svg>`;
+/* A welcome gift, once for each of them: one flower ready to pick, one plant a single watering away from opening,
+   and a full can to try. A small pointer walks them through pick, water, plant, then disappears for good. */
+const KIT = { bich: [['tulip', 3, 0], ['giottuyet', 1, 1]], thong: [['anhtuc', 3, 2], ['linhlan', 2, 3]] };
+function starter() {
+  const f = farm(); if (!synced || f.kit) return; const w = field(); f.kit = 1;
+  for (const [k, s, want] of KIT[S.who]) { const taken = i => w.plants[i] || f.plants[i], i = !taken(want) ? want : w.open.findIndex((o, n) => o && !taken(n)); if (i >= 0) f.plants[i] = { k, s, d: today(), t: Date.now(), w: water(today()) }; }
+  f.gift = 1; f.tour = 1; setFarm(f);
+}
+function pointer(f, plants) {
+  const own = farm(); if (!own.tour) return null;
+  const ripe = Object.keys(own.plants).find(i => own.plants[i].s && f.plants[i]?.mine && plants[i].g >= 1);
+  if (ripe !== undefined && !own.picked) return { at: +ripe, say: 'Hoa nở rồi! Chạm vào để hái.' };
+  if (own.gift) return { can: 1, say: 'Chạm vào bình để tưới vườn.' };
+  const free = f.open.findIndex((o, i) => o && !f.plants[i]); return free < 0 ? null : { at: free, say: 'Chạm vào đây để trồng hạt mới.' };
+}
 function gardenPage() {
+  starter();
   const f = field(), w = watered(today()), sad = missed(), g = garden(), plants = PLOTS.map((c, i) => f.plants[i] ? { k: f.plants[i].k, g: grown(f.plants[i]) } : null);
-  const out = k => !f.away.includes(k), t = today();
+  const out = k => !f.away.includes(k), t = today(), gift = farm().gift, pt = pointer(f, plants), fill = gift ? 1 : w;
   return `<div class="gar${sad ? ' sad' : ''}"><div class="field" tabindex="-1"><div class="ground">${FARM.scene({ plants, open: f.open, prices: PLOTS, pets: f.pets.filter(out), deco: f.deco.filter(out), days: g.blooms.length, tet: t >= '2027-01-30' && t <= '2027-02-12', buds: g.buds, sad, mood: day().core ? 'cheer' : 'happy' })}
-    <p class="sr">Khu vườn có ${g.blooms.length} bông hoa và ${g.buds} nụ.</p>${PLOTS.map((c, i) => { const x = plants[i], at = FARM.spot(i, f.open); return at && `<button class="plot${x ? x.g >= 1 ? ' ripe' : '' : f.open[i] ? ' empty' : ' lock'}" style="${at}" data-plot="${i}" aria-label="${x ? `${FLOWERS[x.k][0]}, lớn ${Math.round(x.g * 100)}%` : f.open[i] ? 'Ô đất trống' : `Ô đất khóa, ${c} giọt nắng`}"></button>`; }).join('')}</div></div>
+    <p class="sr">Khu vườn có ${g.blooms.length} bông hoa và ${g.buds} nụ.</p>${PLOTS.map((c, i) => { const x = plants[i], at = FARM.spot(i, f.open); return at && `<button class="plot${x ? x.g >= 1 ? ' ripe' : '' : f.open[i] ? ' empty' : ' lock'}" style="${at}" data-plot="${i}" aria-label="${x ? `${FLOWERS[x.k][0]}, lớn ${Math.round(x.g * 100)}%` : f.open[i] ? 'Ô đất trống' : `Ô đất khóa, ${c} giọt nắng`}"></button>`; }).join('')}${pt && !pt.can ? `<div class="point" style="${FARM.spot(pt.at, f.open)}"><p class="c${pt.at % 3}">${pt.say}</p></div>` : ''}</div></div>
     <div class="gtop">${purse()}<button class="ic q" data-a="help" aria-label="Hướng dẫn">?</button></div>
-    <div class="rail"><button class="ic${w === 1 && !day().poured ? ' glow' : ''}" data-a="can" aria-label="Bình tưới, đầy ${w * 100}%">${canIcon(w)}</button><button class="ic" data-a="shop" aria-label="Cửa hàng">${SHOP}</button></div><div class="rain" aria-hidden="true"></div>${SNOW ? `<div class="snow" aria-hidden="true">${Array.from({ length: 26 }, (_, i) => `<i style="left:${(i * 37 + 5) % 100}%;--s:${4 + i % 4 * 1.6}px;--d:${(i % 5 - 2) * 16}px;animation-duration:${9 + i % 6 * 1.7}s;animation-delay:-${(i * 2.3) % 15}s"></i>`).join('')}</div>` : ''}</div>`;
+    <div class="rail">${pt?.can ? `<p class="say2">${pt.say}</p>` : ''}<button class="ic${gift || w === 1 && !day().poured ? ' glow' : ''}" data-a="can" aria-label="Bình tưới, đầy ${fill * 100}%">${canIcon(fill)}</button><button class="ic" data-a="shop" aria-label="Cửa hàng">${SHOP}</button></div><div class="rain" aria-hidden="true"></div>${SNOW ? `<div class="snow" aria-hidden="true">${Array.from({ length: 26 }, (_, i) => `<i style="left:${(i * 37 + 5) % 100}%;--s:${4 + i % 4 * 1.6}px;--d:${(i % 5 - 2) * 16}px;animation-duration:${9 + i % 6 * 1.7}s;animation-delay:-${(i * 2.3) % 15}s"></i>`).join('')}</div>` : ''}</div>`;
 }
 /* bring a new bed, friend or decoration into view */
 function showAt(y0) { const y = FARM.yOf(y0, field().open); const el = document.querySelector('.field'); if (el) el.scrollTo({ top: el.scrollWidth / 390 * y - el.clientHeight * .6, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
@@ -880,6 +895,7 @@ function shopSheet(plot = null) {
   openSheet(`<h2>Cửa hàng</h2><p class="have">${DROP}<b class="num">${D().drops}</b></p><div class="seg">${[['seed', 'Hạt giống'], ['land', 'Đất'], ['pet', 'Bạn mới'], ['deco', 'Trang trí']].map(([k, t]) => `<button data-shop="${k}"${k === shopTab ? ' aria-pressed="true"' : ''}>${t}</button>`).join('')}</div>${list}`);
 }
 function canSheet() {
+  if (farm().gift) return openSheet(`<div class="can"><h2>Mochi tặng một bình nước đầy!</h2><div class="bigpic">${friend('mochi', 'cheer')}</div><p>Tưới thử nhé. Từ giờ, mỗi bài học là thêm nước cho vườn.</p><button class="go" data-pour>Tưới vườn</button></div>`);
   const me = day().core, them = partnerData().days[today()]?.core, p = esc(S.partner?.name || 'bạn ấy'), hers = S.who === 'bich' ? me : them, his = S.who === 'bich' ? them : me, full = me && them;
   const say = full ? 'Bình đầy rồi!' : me ? `Nửa bình của bạn đầy rồi. Chờ ${p} nhé.` : them ? `${p} tưới rồi, tới lượt bạn nè!` : 'Học xong một buổi là đầy nửa bình.', buds = garden().buds;
   openSheet(`<div class="can"><h2>Bình tưới chung</h2><div class="halves"><div class="${hers ? 'on' : ''}">${friend('mochi', hers ? 'cheer' : 'happy')}</div><div class="${his ? 'on' : ''}">${friend('kid', his ? 'cheer' : 'happy')}</div></div><p>${say}</p>${buds ? `<small>${buds} nụ hoa đang chờ một bình đầy</small>` : ''}${full ? '<button class="go" data-pour>Tưới vườn</button>' : me ? '' : '<button class="go" data-learn>Học bài</button>'}</div>`);
@@ -899,14 +915,14 @@ async function onSheet(e) {
   if (d.shop) { shopTab = d.shop; return shopSheet(shopPlot); }
   if (d.seed) {
     const w = field(), i = shopPlot != null && !w.plants[shopPlot] ? shopPlot : w.open.findIndex((o, k) => o && !w.plants[k]), c = SEED[d.seed][0];
-    if (i < 0 || D().drops < c) return; D().drops -= c; f.plants[i] = { k: d.seed, d: today(), t: Date.now(), w: watered(today()) }; setFarm(f); closeSheet(); draw(); return toast(`Đã gieo ${FLOWERS[d.seed][0]}`);
+    let done1; if (i < 0 || D().drops < c) return; D().drops -= c; f.plants[i] = { k: d.seed, d: today(), t: Date.now(), w: water(today()) }; if (f.tour && !f.gift) { delete f.tour; done1 = 1; } setFarm(f); closeSheet(); draw(); return toast(done1 ? 'Bạn biết chăm vườn rồi đó! Mỗi bài học là thêm nước cho cây.' : `Đã gieo ${FLOWERS[d.seed][0]}`);
   }
   if (d.land) { const i = +d.land; if (D().drops < PLOTS[i] || field().open[i]) return; D().drops -= PLOTS[i]; f.plots.push(i); setFarm(f); closeSheet(); draw(); showAt(FARM.YS[i / 3 | 0]); return toast('Có thêm một ô đất rồi!'); }
   if (d.pet) { const c = PETS[field().pets.length]; if (D().drops < c) return; D().drops -= c; f.pets.push(d.pet); setFarm(f); closeSheet(); draw(); showAt(FARM.HOME[d.pet][1]); return toast(`${FRIENDS[d.pet][0]} dọn tới ở cùng rồi!`); }
   if (d.stow) { f.away = { ...f.away, [d.stow]: [field().away.includes(d.stow) ? 0 : 1, Date.now()] }; setFarm(f); draw(); const y = document.querySelector('.msheet').scrollTop; shopSheet(shopPlot); document.querySelector('.msheet').scrollTop = y; return; }
   if (d.deco) { const x = FARM.DECO[d.deco]; if (D().drops < x[1] || field().deco.includes(d.deco)) return; D().drops -= x[1]; f.deco = { ...f.deco, [d.deco]: Date.now() }; setFarm(f); closeSheet(); draw(); showAt(x[3]); return toast(`Khu vườn có thêm ${x[0].toLowerCase()} rồi!`); }
-  if (d.pick) { const i = d.pick, x = f.plants[i]; if (!x || grown(x) < 1) return; D().drops += SEED[x.k][2]; delete f.plants[i]; setFarm(f); closeSheet(); draw(); return toast(`+${SEED[x.k][2]} giọt nắng`); }
-  if ('pour' in d) { day().poured = 1; save(); closeSheet(); draw(); const r = document.querySelector('.rain'); if (r) { r.innerHTML = Array.from({ length: 26 }, (_, i) => `<i style="left:${(i * 37) % 100}%;animation-delay:${(i % 9) * .13}s"></i>`).join(''); setTimeout(() => { r.innerHTML = ''; }, 2600); } return; }
+  if (d.pick) { const i = d.pick, x = f.plants[i]; if (!x || grown(x) < 1) return; D().drops += SEED[x.k][2]; if (x.s) f.picked = 1; delete f.plants[i]; setFarm(f); closeSheet(); draw(); return toast(`+${SEED[x.k][2]} giọt nắng`); }
+  if ('pour' in d) { if (f.gift) { delete f.gift; for (const i in f.plants) { const x = f.plants[i]; if (x.s && grown(x) < 1) x.s++; } setFarm(f); } else { day().poured = 1; save(); } closeSheet(); draw(); const r = document.querySelector('.rain'); if (r) { r.innerHTML = Array.from({ length: 26 }, (_, i) => `<i style="left:${(i * 37) % 100}%;animation-delay:${(i % 9) * .13}s"></i>`).join(''); setTimeout(() => { r.innerHTML = ''; }, 2600); } return; }
   if (d.topic !== undefined) return helpTopic(+d.topic, 0);
   if (d.step !== undefined) return helpTopic(HT.i, +d.step, HT.tip);
   if ('toc' in d) return helpSheet();
@@ -988,12 +1004,15 @@ function welcome() {
   document.getElementById('nx').onclick = () => { if (intro < w.length - 1) { intro++; return welcome(); } D().tips.welcome = 1; save(); log('joined', {}); draw(); };
 }
 
+/* next = the lesson after the last finished one: always open, any day, as many as they like */
 function todayPlan() {
-  const d = day(), n = nextLesson(), behind = n && isBehind();
+  const next = nextLesson(), old = lastLesson();
   if (!unitsReady) return { kind: 'loading' };
-  if (!d.core) return isLessonDay(today()) && n ? { kind: 'lesson', l: n } : { kind: 'review', l: lastLesson() };
-  return { kind: 'done', catchup: behind && !d.catchUp ? n : null };
+  if (day().core) return { kind: 'done', next };
+  return next && (isLessonDay(today()) || !old) ? { kind: 'lesson', l: next } : { kind: 'review', l: old, next };
 }
+const nextBtn = (l, soft) => l ? `<button class="go${soft ? ' soft' : ''}" data-a="more">${soft ? 'Học bài mới' : 'Học bài tiếp theo'}</button>` : '';
+const upNext = l => l ? `<p class="upnext"><small>${lessonLabel(l)}</small><strong lang="en">${esc(l.title)}</strong></p>` : '';
 const AHEAD = [[6, 'Những người quanh mình', 'Mochi tuyển người giúp'], [7, 'Nếu như…', 'Lỡ khai trương trời mưa'], [8, 'Kiểm định và khách hàng', 'Khách tới kiểm nhà máy'], [9, 'Kể chuyện', 'Ngày khai trương']];
 function herCard() {
   const p = todayPlan(), d = day();
@@ -1001,15 +1020,15 @@ function herCard() {
   if (go) { const l = go.lesson && lessonById(go.lesson), pc = Math.round(go.i / (go.steps.length - 1) * 100); card = `<p class="kick">${go.kind === 'extra' ? 'Vòng thêm' : l ? lessonLabel(l) : 'Ôn bài'} · đang học dở</p><h2${l && go.kind !== 'extra' ? ' lang="en"' : ''}>${go.kind === 'extra' ? 'Luyện nói' : l ? esc(l.title) : 'Tưới vườn'}</h2><p>Mochi đã đánh dấu chỗ bạn dừng. Mình học tiếp nhé!</p><div class="bar" role="img" aria-label="Đã học ${pc}%"><i style="width:${pc}%"></i></div><button class="go" data-a="resume">Học tiếp</button><button class="txt" data-a="restart">Học lại từ đầu</button>`; }
   else if (p.kind === 'lesson') card = `<p class="kick">${lessonLabel(p.l)} · ${esc(niceDay(today()))}</p><h2 lang="en">${esc(p.l.title)}</h2><p>${esc(p.l.sub)}. Khoảng 10 phút.</p><button class="go" data-a="core">Bắt đầu</button>`;
   else if (p.kind === 'loading') card = `<p class="kick">${esc(niceDay(today()))}</p><h2>Đang mở bài hôm nay…</h2><p>Chờ một chút nhé.</p>`;
-  else if (p.kind === 'review') card = `<p class="kick">${esc(niceDay(today()))}</p><h2>${p.l ? 'Ngày ôn bài' : 'Bài mới đang tới'}</h2><p>${isLessonDay(today()) && !p.l ? 'Bài hôm nay sắp tới rồi. Ôn bài vẫn tưới vườn như thường nhé.' : isLessonDay(today()) ? 'Bài tiếp theo đang trên đường tới. Hôm nay mình ôn lại để vườn vẫn được tưới nhé.' : 'Hôm nay không có bài mới. Mình ôn nhẹ nhàng một chút nhé.'}</p><button class="go" data-a="core"${p.l ? '' : ' disabled'}>Tưới vườn</button>`;
-  else card = `<p class="kick">Đã tưới vườn hôm nay</p><h2>Giỏi quá!</h2><p>${d.extra ? 'Hôm nay bạn chăm quá. Nghỉ ngơi thôi, hẹn bạn ngày mai nhé.' : 'Nếu còn vui thì làm thêm vòng 10 phút: luyện nói và gửi lời nhắn cho ' + esc(S.partner?.name || 'Thông') + ', được thêm 5 hạt ngọc.'}</p>${d.extra ? '' : '<button class="go" data-a="extra">Vòng thêm 10 phút</button>'}${p.catchup ? `<button class="go soft" data-a="catch">Học tiếp bài sau: <span lang="en">${esc(p.catchup.title)}</span></button>` : ''}`;
+  else if (p.kind === 'review') card = `<p class="kick">${esc(niceDay(today()))}</p><h2>${p.l ? 'Ngày ôn bài' : 'Bài mới đang tới'}</h2><p>${isLessonDay(today()) && !p.l ? 'Bài hôm nay sắp tới rồi. Ôn bài vẫn tưới vườn như thường nhé.' : isLessonDay(today()) ? 'Bài tiếp theo đang trên đường tới. Hôm nay mình ôn lại để vườn vẫn được tưới nhé.' : 'Hôm nay không có bài mới. Mình ôn nhẹ nhàng một chút nhé.'}</p><button class="go" data-a="core"${p.l ? '' : ' disabled'}>Tưới vườn</button>${nextBtn(p.next, 1)}`;
+  else card = `<p class="kick">Đã tưới vườn hôm nay</p><h2>Giỏi quá!</h2>${p.next ? `<p>Muốn học nữa thì bài sau mở sẵn rồi nè. Mỗi bài thêm, cây lớn nhanh hơn.</p>${upNext(p.next)}${nextBtn(p.next)}` : '<p>Bạn đã học hết các bài đang có. Chọn một bài cũ để ôn cũng vui lắm.</p>'}<button class="go soft" data-a="extra">${d.extra ? 'Luyện nói thêm' : 'Luyện nói 10 phút'}</button>`;
   return card;
 }
 /* the road: every lesson in order, with today's card sitting where she is */
 function road(data, card) {
   const mine = !!card, next = mine ? nextLesson() : LESSONS().find(l => !data.done[l.id]); let html = '', put = false;
   const spot = () => { if (put) return ''; put = true; return card ? `<li class="here"><section class="today">${card}</section></li>` : ''; };
-  const node = (l, k) => { const ok = data.done[l.id], now = next && l.id === next.id; const cardIsIt = now && mine && (resumable()?.lesson === l.id || !resumable() && todayPlan().kind === 'lesson'); return `${now ? spot() : ''}${cardIsIt ? '' : `<li class="nd ${ok ? 'ok' : now ? 'now' : 'lk'}${now && !mine ? ' here' : ''}">${ok && mine ? `<button data-again="${l.id}">` : '<div>'}<b>${ok ? LEAF : `<span class="num">${k}</span>`}</b><span><strong lang="en">${esc(l.title)}</strong><small>${esc(l.sub)}</small></span>${ok && mine ? '</button>' : '</div>'}</li>`}`; };
+  const node = (l, k) => { const ok = data.done[l.id], now = next && l.id === next.id; const cardIsIt = now && mine && (resumable()?.lesson === l.id || !resumable() && todayPlan().kind === 'lesson'); return `${now ? spot() : ''}${cardIsIt ? '' : `<li class="nd ${ok ? 'ok' : now ? 'now' : 'lk'}${now && !mine ? ' here' : ''}">${ok && mine ? `<button data-again="${l.id}">` : now && mine ? '<button data-a="more">' : '<div>'}<b>${ok ? LEAF : `<span class="num">${k}</span>`}</b><span><strong lang="en">${esc(l.title)}</strong><small>${esc(l.sub)}</small></span>${(ok || now) && mine ? '</button>' : '</div>'}</li>`}`; };
   const flag = (when, t, sub) => `<li class="flag"><b class="num">${when}</b><span><strong>${t}</strong>${sub ? `<small>${sub}</small>` : ''}</span></li>`;
   const unit = (n, label) => `<li class="ch"><small>${label}</small><h3>${esc(UNITS[n].name)}</h3><small>${esc(UNITS[n].story)}</small></li>${unitLessons(n).map((l, i) => node(l, i + 1)).join('')}`;
   const nums = Object.keys(UNITS).filter(n => +n).sort((a, b) => a - b);
@@ -1027,7 +1046,7 @@ function learnPage() {
   if (S.who === 'bich') return `<div class="page">${headBar(doneCount(), 45, 'Chặng Nụ')}${road(D(), herCard())}</div>`;
   const nm = esc(S.partner?.name || 'bạn ấy'), seg = `<div class="seg"><button data-side="me"${side === 'me' ? ' aria-pressed="true"' : ''}>Của bạn</button><button data-side="her"${side === 'her' ? ' aria-pressed="true"' : ''}>${nm}</button></div>`;
   if (side === 'her') return `<div class="page">${headBar(doneCount(partnerData()), 45, nm, seg)}${herStats()}${road(partnerData(), '')}</div>`;
-  const next = nextLesson(), li = STUDY.map((l, i) => { const ok = D().done[l.id], now = next && next.id === l.id; return `${now ? `<li class="here"><section class="today">${hisCard()}</section></li>` : ''}${now && (resumable() || todayPlan().kind === 'lesson') ? '' : `<li class="nd ${l.subj} ${ok ? 'ok' : now ? 'now' : 'lk'}">${ok ? `<button data-again="${l.id}">` : '<div>'}<b>${ok ? LEAF : `<span class="num">${i + 1}</span>`}</b><span><strong>${esc(l.title)}</strong><small>${SUBJ[l.subj]}</small></span>${ok ? '</button>' : '</div>'}</li>`}`; }).join('');
+  const next = nextLesson(), li = STUDY.map((l, i) => { const ok = D().done[l.id], now = next && next.id === l.id; return `${now ? `<li class="here"><section class="today">${hisCard()}</section></li>` : ''}${now && (resumable() || todayPlan().kind === 'lesson') ? '' : `<li class="nd ${l.subj} ${ok ? 'ok' : now ? 'now' : 'lk'}">${ok ? `<button data-again="${l.id}">` : now ? '<button data-a="more">' : '<div>'}<b>${ok ? LEAF : `<span class="num">${i + 1}</span>`}</b><span><strong>${esc(l.title)}</strong><small>${SUBJ[l.subj]}</small></span>${ok || now ? '</button>' : '</div>'}</li>`}`; }).join('');
   return `<div class="page">${headBar(STUDY.filter(l => D().done[l.id]).length, STUDY.length, 'Bài của bạn', seg)}<ol class="road">${li}${next ? '' : `<li class="here"><section class="today">${hisCard()}</section></li>`}</ol></div>`;
 }
 function weekRow() {
@@ -1085,13 +1104,13 @@ function hisCard() {
   if (go) { const l = go.lesson && lessonById(go.lesson); card = `<p class="kick">${l ? lessonLabel(l) : 'Ôn bài'} · đang học dở</p><h2>${l ? esc(l.title) : 'Ôn câu hỏi cũ'}</h2><div class="bar"><i style="width:${Math.round(go.i / (go.steps.length - 1) * 100)}%"></i></div><button class="go" data-a="resume">Học tiếp</button><button class="txt" data-a="restart">Học lại từ đầu</button>`; }
   else if (p.kind === 'loading') card = `${k}<h2>Đang mở bài hôm nay…</h2>`;
   else if (p.kind === 'lesson') card = `<p class="kick">${lessonLabel(p.l)} · ${esc(niceDay(today()))}</p><h2>${esc(p.l.title)}</h2><p>1 bài đọc, 5 câu hỏi</p><button class="go" data-a="core">Bắt đầu</button>`;
-  else if (p.kind === 'review') card = `${k}<h2>Ngày ôn bài</h2><p>${p.l ? 'Trả lời lại vài câu hỏi cũ để tưới nửa bình của bạn.' : 'Bài đầu tiên mở vào ngày thường tới đây.'}</p><button class="go" data-a="core"${p.l ? '' : ' disabled'}>Tưới vườn</button>`;
-  else card = `<p class="kick">Đã tưới vườn hôm nay</p><h2>Xong phần của bạn!</h2><p>${d.paid ? 'Bạn đã nhận 3 hạt ngọc.' : d.q ? `Khi ${name} học xong hôm nay, bạn được 3 hạt ngọc.` : 'Hôm nay chưa đủ 90% nên chưa có hạt ngọc. Mai thử tiếp nhé.'}</p>`;
+  else if (p.kind === 'review') card = `${k}<h2>Ngày ôn bài</h2><p>${p.l ? 'Trả lời lại vài câu hỏi cũ để tưới nửa bình của bạn.' : 'Bài đầu tiên mở vào ngày thường tới đây.'}</p><button class="go" data-a="core"${p.l ? '' : ' disabled'}>Tưới vườn</button>${nextBtn(p.next, 1)}`;
+  else card = `<p class="kick">Đã tưới vườn hôm nay</p><h2>Xong phần của bạn!</h2><p>${d.paid ? 'Bạn đã nhận 3 hạt ngọc.' : d.q ? `Khi ${name} học xong hôm nay, bạn được 3 hạt ngọc.` : 'Cần 90% để có hạt ngọc. Bài sau vẫn còn cơ hội.'}</p>${upNext(p.next)}${nextBtn(p.next)}`;
   return card;
 }
 const quizStep = (q, card) => ({ t: 'pick', card, study: 1, q: esc(q[0]), a: q[1], wrong: q.slice(2, 4), hint: q[4] });
-function startStudy() {
-  const p = todayPlan(), l = p.kind === 'lesson' ? p.l : null; let steps = [];
+function startStudy(more) {
+  const p = more ? { kind: 'lesson', l: nextLesson() } : todayPlan(), l = p.kind === 'lesson' ? p.l : null; let steps = [];
   const rv = reviews(l ? 5 : 10, l ? 0 : 5);
   if (rv.length) steps.push(phase('kid', 'Ôn câu hỏi cũ', `${rv.length} câu từ những bài trước.`), ...rv);
   if (l) steps.push({ t: 'read', l }, ...shuffle(l.quiz).map(q => quizStep(q)));
@@ -1124,15 +1143,15 @@ app.addEventListener('click', async e => {
   if (a === 'help') return helpSheet();
   if (a === 'can') return canSheet();
   if (a === 'shop') return shopSheet();
-  if (a === 'core' || a === 'resume' || a === 'extra' || a === 'catch') {
-    const l = a === 'core' ? todayPlan().l : a === 'resume' ? lessonById(D().resume?.lesson) : a === 'catch' ? nextLesson() : lessonById(day().les) || lastLesson();
+  if (a === 'core' || a === 'resume' || a === 'extra' || a === 'more') {
+    const l = a === 'core' ? todayPlan().l : a === 'resume' ? lessonById(D().resume?.lesson) : a === 'more' ? nextLesson() : lessonById(day().les) || lastLesson();
     if (S.who === 'bich' && l) { t.disabled = true; const w = setTimeout(() => t.textContent = 'Đang mở bài…', 250); await waitVoice(l); clearTimeout(w); if (R) return; }
   }
   if (a === 'core') return S.who === 'thong' ? startStudy() : startCore();
   if (a === 'resume') return resumeSession();
   if (a === 'restart') { if (!confirm('Mình học lại buổi này từ đầu nhé?')) return; delete D().resume; save(); return draw(); }
   if (a === 'extra') return startExtra();
-  if (a === 'catch') return startCatch();
+  if (a === 'more') return startMore();
   if (t.dataset.gift) {
     const s = SV.shelf.find(x => x.id === +t.dataset.gift); if (!s) return;
     let note = null;
@@ -1199,8 +1218,8 @@ function lessonSteps(l) {
     { t: 'rule', l }, ...l.drill.map(x => drillStep(x)),
     phase('dau', l.ears.name, l.ears.vi), ...shuffle(l.ears.pairs.concat(l.ears.pairs)).slice(0, 6).map(p => earStep(p))];
 }
-function startCore() {
-  const p = todayPlan(); let steps = [];
+function startCore(more) {
+  const p = more ? { kind: 'lesson', l: nextLesson() } : todayPlan(); let steps = [];
   const rv = reviews(p.kind === 'lesson' ? 12 : 20, p.kind === 'lesson' ? 0 : 8);
   if (rv.length) steps.push(phase('mochi', 'Tưới vườn', `Ôn lại ${rv.length} thẻ cũ. Thẻ nào bạn nhớ rồi sẽ hẹn bạn lâu hơn mới gặp lại.`), ...rv);
   if (p.kind === 'lesson') steps.push(...lessonSteps(p.l));
@@ -1210,7 +1229,7 @@ function startCore() {
 }
 /* a finished lesson can be opened again, just to look or practise: no beads, no change to the garden */
 function startAgain(l) { const steps = l.subj ? [{ t: 'read', l }, ...shuffle(l.quiz).map(q => quizStep(q))] : lessonSteps(l); R = { kind: 'again', lesson: l, steps: steps.concat({ t: 'done' }), i: 0, ok: 0, tot: 0, first: [0, 0], t0: Date.now(), again: [] }; step(); }
-function startCatch() { const l = nextLesson(); if (!l) return; R = { kind: 'catch', lesson: l, steps: lessonSteps(l).concat({ t: 'done' }), i: 0, ok: 0, tot: 0, t0: Date.now(), again: [] }; step(); }
+const startMore = () => nextLesson() && (S.who === 'thong' ? startStudy(1) : startCore(1));
 function startExtra() {
   const l = R?.lesson || lessonById(day().les) || lastLesson(); if (!l) return;
   const sp = l.speak, steps = [phase('kid', 'Luyện nói', 'Nghe câu mẫu, ghi âm giọng bạn, rồi nghe lại để so. Không ai chấm điểm đâu.')];
@@ -1231,10 +1250,8 @@ function resumable() {
   const r = D().resume; if (!r || r.i < 1) return null;
   if (r.steps.some(x => !RENDER[x.t])) return null;
   if (r.lesson && !lessonById(r.lesson) || r.steps.some(x => x.l && !lessonById(x.l))) return null;
-  const d = day(), same = r.day === today();
-  if (r.kind === 'core') return !d.core && (r.lesson ? !D().done[r.lesson] : same) ? r : null;
-  if (r.kind === 'catch') return same && !d.catchUp && !D().done[r.lesson] ? r : null;
-  return same && !d.extra ? r : null;
+  if (r.kind !== 'extra' && r.lesson) return !D().done[r.lesson] ? r : null;
+  return r.day === today() && (r.kind === 'extra' || !day().core) ? r : null;
 }
 function resumeSession() {
   const r = resumable(); if (!r) return draw();
@@ -1295,7 +1312,7 @@ app.addEventListener('click', async e => {
   const s = t.dataset.s;
   if (s === 'quit') { if (confirm('Mình nghỉ ở đây nhé? Lần sau bạn học tiếp đúng từ chỗ này.')) { live?.stop?.(); R = null; AU.pause(); save(); draw(); push(); } return; }
   if (s === 'next') { if (x.t === 'speak' && x.mine && R.blob) { D().tips['mine' + x.l.id] = 1; save(); sendNote(R.blob, `Bài nói đầu tiên, ${niceDay(today())}: ${x.line}`).catch(() => { D().tips['mine' + x.l.id] = 0; save(); }); } return next(); }
-  if (t.dataset.f) { const k = t.dataset.f, less = R.lesson; R = null; if (k === 'extra') { R = { lesson: less }; return startExtra(); } tab = k === 'learn' ? 'learn' : 'home'; return draw(); }
+  if (t.dataset.f) { const k = t.dataset.f, less = R.lesson; R = null; if (k === 'extra') { R = { lesson: less }; return startExtra(); } if (k === 'more') { const l = nextLesson(); t.disabled = true; t.textContent = 'Đang mở bài…'; await waitVoice(S.who === 'bich' ? l : null); return startMore(); } tab = k === 'learn' ? 'learn' : 'home'; return draw(); }
   if (s === 'all') { const lines = x.l.story.map(l => l[0]); return playList(lines, i => { app.querySelectorAll('[data-line]').forEach(li => li.classList.toggle('on', +li.dataset.line === i)); }, () => app.querySelectorAll('[data-line]').forEach(li => li.classList.remove('on'))); }
   if (t.dataset.o !== undefined) { const o = x.opts[+t.dataset.o], ok = o === x.a; t.classList.add(ok ? 'right' : 'wrong'); if (!ok) app.querySelectorAll('.opts button').forEach(b => x.opts[+b.dataset.o] === x.a && b.classList.add('right')); return answer(ok, x, x.a); }
   if (t.dataset.e) { const ok = t.dataset.e === x.target; t.classList.add(ok ? 'right' : 'wrong'); if (!ok) app.querySelectorAll('[data-e]').forEach(b => b.dataset.e === x.target && b.classList.add('right')); return answer(ok, x, x.target); }
@@ -1314,32 +1331,37 @@ function paintLine(x) {
   document.getElementById('line').innerHTML = x.got.map((k, g) => `<button data-g="${g}">${esc(x.tiles[k].w)}</button>`).join('');
   app.querySelector('[data-s=check]').disabled = x.got.length !== x.tiles.length;
 }
+/* a lesson beyond today's: 10 sun drops, and the plants grow half a day more */
+function oneMore(d) { d.more = (d.more || 0) + 1; D().drops += 10; D().done[R.lesson.id] = today(); addCards(R.lesson); }
 function finish() {
   if (S.who === 'thong') return finishStudy();
   const d = day(), mins = Math.max(1, Math.round((Date.now() - R.t0) / 6e4)); let got = 0, title, text;
-  if (R.kind === 'core' && !d.core) {
+  if (R.kind !== 'again' && R.kind !== 'extra' && !d.core) {
     d.core = 1; got = 10; if (R.lesson) { d.les = R.lesson.id; D().done[R.lesson.id] = today(); addCards(R.lesson); }
     title = 'Vườn đã được tưới!'; text = R.lesson ? `Bạn đã học xong bài “${R.lesson.title}”, đúng ${R.ok} câu. Hay lắm!` : `Ôn xong rồi, đúng ${R.ok} câu. Vườn cảm ơn bạn nhé!`;
-  } else if (R.kind === 'catch' && !d.catchUp) { d.catchUp = 1; got = 5; D().done[R.lesson.id] = today(); addCards(R.lesson); title = 'Xong thêm một bài!'; text = `Bạn đã học xong bài “${R.lesson.title}”. Chăm quá đi!`; }
+  } else if (R.kind !== 'again' && R.kind !== 'extra' && R.lesson && !D().done[R.lesson.id]) { oneMore(d); got = 5; d.les = R.lesson.id; title = 'Xong thêm một bài!'; text = `Bạn đã học xong bài “${R.lesson.title}”. Cây trong vườn lớn nhanh hơn rồi đó!`; }
   else if (R.kind === 'extra' && !d.extra) { d.extra = 1; got = 5; title = 'Xong vòng thêm!'; text = 'Hôm nay bạn đã nói tiếng Anh thành tiếng. Thế là giỏi lắm rồi.'; }
   else { title = 'Xong rồi!'; text = `Bạn đúng ${R.ok} câu. Cảm ơn bạn đã ghé vườn!`; }
   if (R.kind === 'again') return `<div class="intro done">${friend('mochi', 'cheer', 0, 'bob')}<h2>Xem lại xong!</h2><p>Bạn đúng ${R.ok} câu. Chăm quá đi!</p></div><div class="foot"><button class="go" data-f="learn">Về lộ trình</button></div>`;
   delete D().resume;
   setTimeout(settle);
   D().earned += got; d.min = (d.min || 0) + mins;
-  save(); log(R.kind, { lesson: R.lesson?.id || null, ok: R.ok, tot: R.tot, min: mins });
+  const extraLesson = title === 'Xong thêm một bài!', nx = nextLesson(); if (nx) voice(nx.unit);
+  save(); log(extraLesson ? 'more' : R.kind, { lesson: R.lesson?.id || null, ok: R.ok, tot: R.tot, min: mins });
   const kind = R.kind;
-  return `<div class="intro done">${petals()}${friend(kind === 'extra' ? 'kid' : 'mochi', 'cheer', 0, 'bob')}<h2>${esc(title)}</h2><p>${esc(text)}</p>${got ? `<p class="won">${JADE}<b class="num">+${got}</b> hạt ngọc</p>` : ''}</div>
-    <div class="foot">${kind === 'core' && !d.extra ? '<button class="go" data-f="extra">Làm thêm 10 phút</button><button class="txt" data-f="home">Về vườn</button>' : '<button class="go" data-f="home">Về vườn</button>'}</div>`;
+  return `<div class="intro done">${petals()}${friend(kind === 'extra' ? 'kid' : 'mochi', 'cheer', 0, 'bob')}<h2>${esc(title)}</h2><p>${esc(text)}</p>${got ? `<p class="won">${JADE}<b class="num">+${got}</b> hạt ngọc${extraLesson ? ` ${DROP}<b class="num">+10</b> giọt nắng` : ''}</p>` : ''}</div>
+    <div class="foot">${nx ? '<button class="go" data-f="more">Học bài tiếp theo</button>' : ''}${kind !== 'extra' && !d.extra ? '<button class="go soft" data-f="extra">Luyện nói 10 phút</button>' : ''}<button class="${nx ? 'txt' : 'go'}" data-f="home">Về vườn</button></div>`;
 }
 function finishStudy() {
   if (R.kind === 'again') return `<div class="intro done">${friend('kid', 'cheer', 0, 'bob')}<h2>Xem lại xong!</h2><p>${R.first[0]}/${R.first[1]} câu.</p></div><div class="foot"><button class="go" data-f="learn">Về lộ trình</button></div>`;
   const d = day(), [ok, tot] = R.first || [R.ok, R.tot], mins = Math.max(1, Math.round((Date.now() - R.t0) / 6e4)), name = esc(S.partner?.name || 'bạn ấy');
-  if (!d.core) { d.core = 1; if (tot && ok / tot >= .9) d.q = 1; if (R.lesson) { d.les = R.lesson.id; D().done[R.lesson.id] = today(); addCards(R.lesson); } }
-  delete D().resume; d.min = (d.min || 0) + mins; save(); log('core', { lesson: R.lesson?.id || null, ok, tot, min: mins });
+  const first = !d.core; if (tot && ok / tot >= .9) d.q = 1;
+  if (!first && R.lesson && !D().done[R.lesson.id]) oneMore(d);
+  if (first) { d.core = 1; if (R.lesson) { d.les = R.lesson.id; D().done[R.lesson.id] = today(); addCards(R.lesson); } }
+  delete D().resume; d.min = (d.min || 0) + mins; save(); log(first ? 'core' : 'more', { lesson: R.lesson?.id || null, ok, tot, min: mins });
   setTimeout(settle);
   const her = partnerData().days[today()]?.core;
-  return `<div class="intro done">${petals()}${friend('kid', 'cheer', 0, 'bob')}<h2>Nửa bình của bạn đầy rồi!</h2><p>Đúng ngay lần đầu ${ok}/${tot} câu. ${d.q ? (her ? 'Bạn được 3 hạt ngọc.' : `Khi ${name} học xong hôm nay, bạn được 3 hạt ngọc.`) : 'Cần 90% để có hạt ngọc, mai thử tiếp nhé.'}</p></div><div class="foot"><button class="go" data-f="home">Về vườn</button></div>`;
+  return `<div class="intro done">${petals()}${friend('kid', 'cheer', 0, 'bob')}<h2>${first ? 'Nửa bình của bạn đầy rồi!' : 'Xong thêm một bài!'}</h2><p>Đúng ngay lần đầu ${ok}/${tot} câu. ${d.q ? (her || d.paid ? 'Bạn có 3 hạt ngọc hôm nay.' : `Khi ${name} học xong hôm nay, bạn được 3 hạt ngọc.`) : 'Cần 90% để có hạt ngọc. Bài sau vẫn còn cơ hội.'}</p>${first ? '' : `<p class="won">${DROP}<b class="num">+10</b> giọt nắng</p>`}</div><div class="foot">${nextLesson() ? '<button class="go" data-f="more">Học bài tiếp theo</button>' : ''}<button class="txt" data-f="home">Về vườn</button></div>`;
 }
 const petals = () => `<div class="petals" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<i style="left:${(i * 37) % 100}%;animation-delay:${(i % 7) * .18}s;background:${i % 3 ? 'var(--pink)' : '#FFD34D'}"></i>`).join('')}</div>`;
 
